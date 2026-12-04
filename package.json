@@ -2,6 +2,10 @@
   "name": "catalogo",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
@@ -11,7 +15,8 @@
   "dependencies": {
     "@react-router/node": "7.10.1",
     "@react-router/serve": "7.10.1",
-    "@supabase/supabase-js": "^2.93.3",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "isbot": "^5",
     "lucide-react": "^0.577.0",
     "react": "^19.2.3",

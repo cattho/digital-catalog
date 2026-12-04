@@ -25,7 +25,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="es">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -46,15 +46,15 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
+  let title = "Algo salió mal";
+  let details = "Ocurrió un error inesperado. Intenta de nuevo.";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
+    title = error.status === 404 ? "Página no encontrada" : `Error ${error.status}`;
     details =
       error.status === 404
-        ? "The requested page could not be found."
+        ? "La página que buscas no existe o fue movida."
         : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
@@ -62,11 +62,20 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--color-surface)] px-4 text-center">
+      <p className="text-6xl font-black text-gray-200">
+        {isRouteErrorResponse(error) ? error.status : "!"}
+      </p>
+      <h1 className="mt-4 text-2xl font-bold text-gray-900">{title}</h1>
+      <p className="mt-2 max-w-md text-sm text-gray-600">{details}</p>
+      <a
+        href="/"
+        className="mt-6 rounded-full bg-gray-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-gray-800"
+      >
+        Volver al inicio
+      </a>
       {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
+        <pre className="mt-8 w-full max-w-3xl overflow-x-auto rounded-xl bg-white p-4 text-left text-xs text-gray-700 shadow-sm">
           <code>{stack}</code>
         </pre>
       )}

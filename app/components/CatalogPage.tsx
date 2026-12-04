@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PackageOpen } from "lucide-react";
 import type { CartItem, Product } from "~/types/catalog";
 import { ProductCard } from "~/components/ProductCard";
 import { ProductModal } from "~/components/ProductModal";
@@ -14,17 +15,19 @@ import {
 import { buildWhatsAppUrl, generateWhatsAppMessage } from "~/lib/whatsapp";
 
 export function CatalogPage({
+  storeId,
   storeName,
   whatsappPhone,
   currency,
   initialProducts = [],
 }: {
+  storeId: string;
   storeName: string;
   whatsappPhone: string;
   currency: string;
   initialProducts?: Product[];
 }) {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const products = initialProducts;
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -37,15 +40,15 @@ export function CatalogPage({
   };
 
   useEffect(() => {
-    setCartItems(readCart());
+    setCartItems(readCart(storeId));
     setIsCartsLoaded(true);
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     if (isCartsLoaded) {
-      writeCart(cartItems);
+      writeCart(storeId, cartItems);
     }
-  }, [cartItems, isCartsLoaded]);
+  }, [cartItems, isCartsLoaded, storeId]);
 
   const productsById = useMemo(() => {
     return Object.fromEntries(products.map((p) => [p.id, p])) as Record<
@@ -64,9 +67,9 @@ export function CatalogPage({
   useEffect(() => {
     if (isCartsLoaded && cartItems.length !== validCartItems.length) {
       setCartItems(validCartItems);
-      writeCart(validCartItems);
+      writeCart(storeId, validCartItems);
     }
-  }, [isCartsLoaded, cartItems, validCartItems]);
+  }, [isCartsLoaded, cartItems, validCartItems, storeId]);
 
   const cartCount = validCartItems.reduce((acc, i) => acc + i.quantity, 0);
 
@@ -81,7 +84,7 @@ export function CatalogPage({
     const encoded = generateWhatsAppMessage({
       storeName,
       currency,
-      items: cartItems,
+      items: validCartItems,
       productsById,
     });
 
@@ -107,20 +110,32 @@ export function CatalogPage({
           </div>
         </div>
 
-        <section className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              currency={currency}
-              onAdd={(e) => {
-                e.stopPropagation();
-                handleAddToCart(product);
-              }}
-              onClickProduct={() => setSelectedProduct(product)}
-            />
-          ))}
-        </section>
+        {products.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-16 text-center">
+            <PackageOpen className="mx-auto h-10 w-10 text-gray-300" />
+            <h2 className="mt-4 text-lg font-semibold text-gray-900">
+              Esta tienda aún no tiene productos
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Vuelve pronto o contáctanos por WhatsApp para más información.
+            </p>
+          </div>
+        ) : (
+          <section className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                currency={currency}
+                onAdd={(e) => {
+                  e.stopPropagation();
+                  handleAddToCart(product);
+                }}
+                onClickProduct={() => setSelectedProduct(product)}
+              />
+            ))}
+          </section>
+        )}
 
         <footer className="mt-12 py-6 text-center border-t border-gray-100">
           <p className="text-xs text-gray-500">

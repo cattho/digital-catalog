@@ -1,5 +1,21 @@
-import { supabase } from "./supabase";
+import { createClient } from "@supabase/supabase-js";
 import type { Product } from "~/types/catalog";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("Missing Supabase environment variables");
+}
+
+// Cliente público sin sesión: nunca comparte cookies ni tokens entre requests.
+const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+});
 
 // Map Supabase response to our Product type
 const mapProduct = (row: any): Product => ({
@@ -24,7 +40,7 @@ export async function getStoreBySlug(
 ): Promise<StoreProfile | null> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("*")
+    .select("id, slug, store_name, whatsapp, currency")
     .eq("slug", slug)
     .single();
 
@@ -42,7 +58,7 @@ export async function getStoreBySlug(
 export async function getProductsByUserId(userId: string): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
-    .select("*")
+    .select("id, name, price, description, image_url, images")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 

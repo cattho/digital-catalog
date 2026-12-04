@@ -8,11 +8,20 @@
   --color-brand-foreground: #ffffff;
 }
 
+:root {
+  --bg-dark: #090d16;
+  --bg-gradient-start: #064e3b;
+  --bg-gradient-end: #022c22;
+  --accent-primary: #22c55e;
+  --text-primary: #ffffff;
+  --text-secondary: #b6c2d1;
+}
+
+html {
+  color-scheme: light;
+}
+
 html,
 body {
-  @apply bg-white dark:bg-gray-950;
-
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
-  }
+  @apply bg-white text-gray-900;
 }

@@ -1,19 +1,25 @@
 import { readJsonFromStorage, writeJsonToStorage } from "~/lib/storage.client";
 import type { CartItem } from "~/types/catalog";
 
-const CART_KEY = "catalog_cart_v1";
+const CART_KEY_PREFIX = "catalog_cart_v2";
 
 type CartPayload = {
   items: CartItem[];
 };
 
-export function readCart(): CartItem[] {
-  const payload = readJsonFromStorage<CartPayload>(CART_KEY, { items: [] });
-  return payload.items;
+export function getCartKey(storeId: string) {
+  return `${CART_KEY_PREFIX}:${storeId}`;
 }
 
-export function writeCart(items: CartItem[]) {
-  writeJsonToStorage<CartPayload>(CART_KEY, { items });
+export function readCart(storeId: string): CartItem[] {
+  const payload = readJsonFromStorage<CartPayload>(getCartKey(storeId), {
+    items: [],
+  });
+  return Array.isArray(payload.items) ? payload.items : [];
+}
+
+export function writeCart(storeId: string, items: CartItem[]) {
+  writeJsonToStorage<CartPayload>(getCartKey(storeId), { items });
 }
 
 export function addToCart(items: CartItem[], productId: string): CartItem[] {

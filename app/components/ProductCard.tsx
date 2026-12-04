@@ -13,9 +13,19 @@ export function ProductCard({
   onClickProduct: () => void;
 }) {
   return (
-    <article 
-      className="group rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer flex flex-col h-full"
+    <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Ver ${product.name}`}
+      className="group rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer flex flex-col h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
       onClick={onClickProduct}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClickProduct();
+        }
+      }}
     >
       {/* Contenedor de la imagen arreglado para que no se estire */}
       <div className="aspect-[4/3] bg-gray-50 p-4 flex items-center justify-center relative border-b border-gray-100">

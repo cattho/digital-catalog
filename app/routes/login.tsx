@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useSearchParams, useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Link, useSearchParams, useNavigate } from "react-router";
 import { supabase } from "~/lib/supabase";
 import type { Route } from "./+types/login";
 
@@ -8,47 +8,109 @@ export function meta({}: Route.MetaArgs) {
   return [{ title: "Iniciar Sesión - Catalogo Digital" }];
 }
 
+const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function normalizeSlug(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function getSlugError(slug: string) {
+  if (!slug) return "Debes elegir una URL para tu tienda.";
+  if (slug.length < 3) return "La URL debe tener al menos 3 caracteres.";
+  if (slug.length > 40) return "La URL no puede superar 40 caracteres.";
+  if (!SLUG_REGEX.test(slug)) {
+    return "La URL solo puede tener minúsculas, números y guiones (sin espacios ni guiones al inicio o al final).";
+  }
+  return null;
+}
+
+function friendlyAuthError(message: string) {
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes("already registered")) {
+    return "Ya existe una cuenta con este correo. Inicia sesión.";
+  }
+  if (normalized.includes("invalid login credentials")) {
+    return "Correo o contraseña incorrectos.";
+  }
+  if (normalized.includes("email not confirmed")) {
+    return "Confirma tu correo antes de iniciar sesión.";
+  }
+  if (
+    normalized.includes("profiles_slug_key") ||
+    normalized.includes("duplicate key")
+  ) {
+    return "Esa URL ya está en uso. Elige otra.";
+  }
+  if (normalized.includes("password should be at least")) {
+    return "La contraseña debe tener al menos 6 caracteres.";
+  }
+
+  return message;
+}
+
 // 2. Componente principal (CLIENT SIDE ONLY)
 export default function Login() {
   const [params] = useSearchParams();
   const navigate = useNavigate(); // Usamos esto para redirigir más rápido
 
   const success = params.get("success");
+  const authError = params.get("error");
 
   // Estados
   const [isSignUp, setIsSignUp] = useState(false);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false); // Nuevo estado para bloqueo de botón
 
-  const handleAuth = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAuth = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setMessage("");
     setIsLoading(true); // Activamos carga
 
     const formData = new FormData(e.currentTarget);
-    const email = formData.get("email") as string;
+    const email = (formData.get("email") as string).trim();
     const password = formData.get("password") as string;
-    const slug = formData.get("slug") as string;
+    const slug = normalizeSlug((formData.get("slug") as string) || "");
 
     try {
       if (isSignUp) {
         // --- LÓGICA DE REGISTRO ---
-        if (!slug) throw new Error("Debes elegir una URL para tu tienda");
+        const slugError = getSlugError(slug);
+        if (slugError) throw new Error(slugError);
+
+        // La política RLS de profiles permite lectura pública, así que
+        // podemos avisar antes de crear la cuenta si el slug ya existe.
+        const { data: existingProfile, error: slugCheckError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("slug", slug)
+          .maybeSingle();
+
+        if (slugCheckError) {
+          throw new Error(
+            "No pudimos verificar la disponibilidad de la URL. Intenta de nuevo.",
+          );
+        }
+        if (existingProfile) {
+          throw new Error("Esa URL ya está en uso. Elige otra.");
+        }
 
         const { error } = await supabase.auth.signUp({
           email,
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: {
               slug,
               store_name: "Mi Tienda",
+              currency: "COP",
             },
           },
         });
 
         if (error) throw error;
 
-        setMessage("Cuenta creada! Revisa tu email para confirmar.");
+        setMessage("Cuenta creada. Revisa tu email para confirmar.");
         setIsSignUp(false);
       } else {
         // --- LÓGICA DE LOGIN ---
@@ -62,168 +124,342 @@ export default function Login() {
         // Login exitoso: Redirigir al admin
         navigate("/admin");
       }
-    } catch (error: any) {
-      setMessage(error.message || "Ocurrió un error inesperado");
+    } catch (error) {
+      setMessage(
+        friendlyAuthError(
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un error inesperado",
+        ),
+      );
     } finally {
-      setIsLoading(false); // Desactivamos carga pase lo que pase
+      setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 font-sans">
-      <div className="w-full max-w-md space-y-8 rounded-3xl bg-white p-10 shadow-xl shadow-gray-200/50 border border-gray-100">
-        {/* Encabezado */}
-        <div className="text-center">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-green-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-green-200 mb-6">
-            C
-          </div>
-          <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-            {isSignUp ? "Crea tu tienda gratis" : "Bienvenido de nuevo"}
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">
-            {isSignUp
-              ? "Empieza a vender por WhatsApp en segundos"
-              : "Ingresa tus credenciales para administrar tu catálogo"}
-          </p>
-        </div>
+    <div className="relative min-h-screen overflow-x-hidden bg-[var(--bg-dark)] font-sans text-[var(--text-primary)]">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(135deg,var(--bg-gradient-end)_0%,var(--bg-dark)_58%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute -left-40 -top-40 h-[550px] w-[550px] rounded-full bg-emerald-600/20 blur-[130px]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute -right-40 top-20 h-[500px] w-[500px] rounded-full bg-green-500/10 blur-[140px]"
+      />
 
-        {/* Mensajes de éxito o error */}
-        {success && (
-          <div className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-700 border border-green-100">
-            ✅ Registro exitoso. Por favor inicia sesión.
-          </div>
-        )}
-
-        {message && (
-          <div
-            className={`rounded-xl p-4 text-sm font-medium border ${message.includes("creada") ? "bg-blue-50 text-blue-700 border-blue-100" : "bg-red-50 text-red-600 border-red-100"}`}
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8 sm:py-6">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight text-white outline-none focus-visible:ring-2 focus-visible:ring-green-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--bg-dark)] sm:text-xl"
+            aria-label="CatalogoYa, ir al inicio"
           >
-            {message}
-          </div>
-        )}
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-lg font-black text-emerald-950 shadow-lg shadow-emerald-950/20">
+              C
+            </span>
+            CatalogoYa
+          </Link>
 
-        {/* Formulario */}
-        <form className="mt-8 space-y-5" onSubmit={handleAuth}>
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Correo electrónico
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                disabled={isLoading}
-                className="block w-full rounded-xl border-gray-200 bg-gray-50/50 px-4 py-3 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500/20 transition-all sm:text-sm disabled:opacity-50"
-                placeholder="ejemplo@correo.com"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Contraseña
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                disabled={isLoading}
-                className="block w-full rounded-xl border-gray-200 bg-gray-50/50 px-4 py-3 text-gray-900 placeholder-gray-400 focus:border-green-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500/20 transition-all sm:text-sm disabled:opacity-50"
-                placeholder="••••••••"
-              />
-            </div>
-
-            {isSignUp && (
-              <div>
-                <label
-                  htmlFor="slug"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  URL de tu tienda
-                </label>
-                <div className="flex items-center rounded-xl border border-gray-200 bg-gray-50/50 px-3 focus-within:border-green-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-green-500/20 transition-all">
-                  <span className="shrink-0 text-gray-500 select-none sm:text-sm">
-                    catalogo.app/
-                  </span>
-                  <input
-                    id="slug"
-                    name="slug"
-                    type="text"
-                    required
-                    disabled={isLoading}
-                    className="block w-full border-0 bg-transparent py-3 pl-1 text-gray-900 placeholder-gray-400 focus:ring-0 sm:text-sm disabled:opacity-50"
-                    placeholder="mi-negocio"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="group relative flex w-full justify-center rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-all shadow-lg shadow-green-200 hover:shadow-green-300 disabled:opacity-70 disabled:cursor-not-allowed"
+          <Link
+            to="/"
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white/65 backdrop-blur-md transition hover:bg-white/10 hover:text-white sm:px-4 sm:text-sm"
+          >
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
             >
-              {isLoading ? (
-                <span className="flex items-center gap-2">
-                  <svg
-                    className="animate-spin h-5 w-5 text-white"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M10 19l-7-7m0 0l7-7m-7 7h18"
+              />
+            </svg>
+            Volver<span className="hidden sm:inline"> al inicio</span>
+          </Link>
+        </header>
+
+        <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-20 lg:py-12">
+          <section className="hidden max-w-xl lg:block">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)]"></span>
+              Tu negocio, siempre contigo
+            </div>
+
+            <h1 className="mt-7 text-5xl font-extrabold leading-[1.08] tracking-[-0.04em] text-white xl:text-6xl">
+              Tu próximo pedido puede llegar por{" "}
+              <span className="bg-gradient-to-r from-green-300 to-[var(--accent-primary)] bg-clip-text text-transparent">
+                WhatsApp
+              </span>
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-[var(--text-secondary)]">
+              Administra tu catálogo, comparte tu enlace y recibe pedidos
+              directamente en tu WhatsApp.
+            </p>
+
+            <ul className="mt-8 space-y-4">
+              {[
+                "Tu catálogo digital listo en segundos",
+                "Pedidos directos, sin intermediarios",
+                "0% de comisiones por venta",
+              ].map((benefit) => (
+                <li
+                  key={benefit}
+                  className="flex items-center gap-3 text-sm font-medium text-white/75"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-green-300/20 bg-green-400/10 text-green-300">
+                    <svg
+                      className="h-3.5 w-3.5"
+                      fill="none"
                       stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Procesando...
-                </span>
-              ) : isSignUp ? (
-                "Crear Cuenta"
-              ) : (
-                "Iniciar Sesión"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.5"
+                        d="M5 13l4 4L19 7"
+                      />
+                    </svg>
+                  </span>
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-10 flex max-w-sm items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4 shadow-2xl shadow-black/20 backdrop-blur-xl">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-emerald-950 shadow-lg shadow-green-950/20">
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
+                </svg>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-green-300">
+                  Nuevo pedido recibido
+                </p>
+                <p className="mt-1 text-sm font-bold text-white">
+                  2x Combo — $45.000
+                </p>
+                <p className="mt-1 text-xs text-white/40">
+                  Listo para responder por WhatsApp
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section className="mx-auto w-full max-w-md lg:mx-0 lg:justify-self-end">
+            <div className="rounded-[2rem] border border-white/10 bg-[#0d141f] p-6 shadow-[0_30px_100px_-30px_rgba(0,0,0,0.85)] ring-1 ring-white/5 sm:p-8">
+              {/* Encabezado */}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-green-300">
+                  {isSignUp ? "Empieza hoy" : "Tu panel te espera"}
+                </p>
+                <h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] text-white">
+                  {isSignUp ? "Crea tu tienda gratis" : "Bienvenido de nuevo"}
+                </h2>
+                <p className="mt-2.5 text-sm leading-relaxed text-white/50">
+                  {isSignUp
+                    ? "Empieza a vender por WhatsApp en segundos"
+                    : "Ingresa tus credenciales para administrar tu catálogo"}
+                </p>
+              </div>
+
+              {/* Mensajes de éxito o error */}
+              {success && (
+                <div
+                  role="status"
+                  className="mt-6 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm font-medium text-emerald-200"
+                >
+                  Registro exitoso. Por favor inicia sesión.
+                </div>
               )}
-            </button>
-          </div>
-        </form>
 
-        <div className="text-center pt-2">
-          <button
-            type="button"
-            className="text-sm font-medium text-gray-500 hover:text-green-600 transition"
-            onClick={() => {
-              setIsSignUp(!isSignUp);
-              setMessage("");
-            }}
-          >
-            {isSignUp
-              ? "¿Ya tienes cuenta? Inicia sesión aquí"
-              : "¿No tienes cuenta? Regístrate gratis"}
-          </button>
-        </div>
-      </div>
+              {authError === "email-confirmation" && (
+                <div
+                  role="alert"
+                  className="mt-6 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm font-medium text-red-200"
+                >
+                  El enlace de confirmación no es válido o expiró. Vuelve a
+                  intentarlo.
+                </div>
+              )}
 
-      <div className="absolute bottom-6 text-xs text-center text-gray-400">
-        © {new Date().getFullYear()} CatalogoYa. Plataforma segura.
+              {message && (
+                <div
+                  role={message.includes("creada") ? "status" : "alert"}
+                  className={`mt-6 rounded-xl border p-4 text-sm font-medium ${message.includes("creada") ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200" : "border-red-400/20 bg-red-400/10 text-red-200"}`}
+                >
+                  {message}
+                </div>
+              )}
+
+              {/* Formulario */}
+              <form className="mt-8 space-y-5" onSubmit={handleAuth}>
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="email"
+                      className="mb-1.5 block text-sm font-medium text-white/75"
+                    >
+                      Correo electrónico
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      disabled={isLoading}
+                      className="block w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-green-400/60 focus:bg-black/30 focus:ring-4 focus:ring-green-400/10 disabled:opacity-50"
+                      placeholder="ejemplo@correo.com"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="password"
+                      className="mb-1.5 block text-sm font-medium text-white/75"
+                    >
+                      Contraseña
+                    </label>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      required
+                      minLength={6}
+                      disabled={isLoading}
+                      autoComplete={isSignUp ? "new-password" : "current-password"}
+                      className="block w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-green-400/60 focus:bg-black/30 focus:ring-4 focus:ring-green-400/10 disabled:opacity-50"
+                      placeholder="••••••••"
+                    />
+                  </div>
+
+                  {isSignUp && (
+                    <div>
+                      <label
+                        htmlFor="slug"
+                        className="mb-1.5 block text-sm font-medium text-white/75"
+                      >
+                        URL de tu tienda
+                      </label>
+                      <div className="flex items-center rounded-xl border border-white/10 bg-black/20 px-3 transition focus-within:border-green-400/60 focus-within:bg-black/30 focus-within:ring-4 focus-within:ring-green-400/10">
+                        <span className="shrink-0 select-none text-sm font-semibold text-green-300">
+                          /
+                        </span>
+                        <input
+                          id="slug"
+                          name="slug"
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                          title="Solo minúsculas, números y guiones. No puede iniciar ni terminar con guion."
+                          disabled={isLoading}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          onInput={(e) => {
+                            e.currentTarget.value =
+                              e.currentTarget.value.toLowerCase();
+                          }}
+                          className="block w-full border-0 bg-transparent py-3 pl-1.5 text-sm text-white outline-none placeholder:text-white/25 focus:ring-0 disabled:opacity-50"
+                          placeholder="mi-negocio"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-white/35">
+                        Solo minúsculas, números y guiones. Ej: mi-negocio.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="group relative flex w-full justify-center rounded-full bg-[var(--accent-primary)] px-4 py-3.5 text-sm font-bold text-emerald-950 shadow-[0_14px_40px_-12px_rgba(34,197,94,0.6)] outline-none transition hover:-translate-y-0.5 hover:bg-green-400 focus-visible:ring-2 focus-visible:ring-green-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d141f] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isLoading ? (
+                      <span className="flex items-center gap-2">
+                        <svg
+                          className="h-5 w-5 animate-spin text-emerald-950"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          ></circle>
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          ></path>
+                        </svg>
+                        Procesando...
+                      </span>
+                    ) : isSignUp ? (
+                      "Crear Cuenta"
+                    ) : (
+                      "Iniciar Sesión"
+                    )}
+                  </button>
+                  <p className="mt-3 text-center text-[11px] font-medium text-white/35">
+                    {isSignUp
+                      ? "Sin tarjeta · Listo en segundos"
+                      : "Acceso seguro a tu catálogo"}
+                  </p>
+                </div>
+              </form>
+
+              <div className="mt-6 border-t border-white/10 pt-5 text-center">
+                <button
+                  type="button"
+                  className="rounded-lg text-sm font-medium text-white/45 outline-none transition hover:text-green-300 focus-visible:ring-2 focus-visible:ring-green-400"
+                  onClick={() => {
+                    setIsSignUp(!isSignUp);
+                    setMessage("");
+                  }}
+                >
+                  {isSignUp
+                    ? "¿Ya tienes cuenta? Inicia sesión aquí"
+                    : "¿No tienes cuenta? Regístrate gratis"}
+                </button>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer className="px-5 py-6 text-center text-xs text-white/25">
+          © {new Date().getFullYear()} CatalogoYa. Plataforma segura.
+        </footer>
       </div>
     </div>
   );

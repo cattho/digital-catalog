@@ -29,6 +29,8 @@ export default function StoreRoute({ loaderData }: Route.ComponentProps) {
   const { store, products } = loaderData;
   return (
     <CatalogPage
+      key={store.id}
+      storeId={store.id}
       storeName={store.storeName}
       whatsappPhone={store.whatsapp || ""} // Value from DB
       currency={store.currency || "COP"}

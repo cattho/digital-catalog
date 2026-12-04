@@ -15,20 +15,26 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans">
       {/* Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
-        <div className="container mx-auto px-6 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-2 font-bold text-lg sm:text-xl tracking-tight text-gray-900">
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-green-600 flex items-center justify-center text-white font-bold text-base sm:text-lg shadow-sm">
+      <nav className="absolute inset-x-0 top-0 z-50 border-b border-white/10 bg-white/[0.03] backdrop-blur-xl">
+        <div className="container mx-auto flex items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-base font-black text-emerald-950 shadow-lg shadow-emerald-950/20 sm:h-9 sm:w-9 sm:text-lg">
               C
             </div>
             CatalogoYa
           </div>
 
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-500">
-            <a href="#features" className="hover:text-green-600 transition">
+          <div className="hidden items-center gap-8 text-sm font-medium text-[var(--text-secondary)] md:flex">
+            <a
+              href="#features"
+              className="transition hover:text-[var(--text-primary)]"
+            >
               Funciones
             </a>
-            <a href="#how-it-works" className="hover:text-green-600 transition">
+            <a
+              href="#how-it-works"
+              className="transition hover:text-[var(--text-primary)]"
+            >
               Cómo funciona
             </a>
           </div>
@@ -36,13 +42,13 @@ export default function Landing() {
           <div className="flex items-center gap-4">
             <Link
               to="/login"
-              className="hidden sm:block text-sm font-medium text-gray-600 hover:text-gray-900 transition"
+              className="hidden text-sm font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:block"
             >
               Ingresar
             </Link>
             <Link
               to="/login"
-              className="rounded-full px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold bg-green-600 text-white hover:bg-green-700 transition shadow-lg shadow-green-200 text-center"
+              className="rounded-full bg-[var(--accent-primary)] px-4 py-2 text-center text-xs font-bold text-emerald-950 shadow-lg shadow-emerald-950/20 transition hover:bg-green-400 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               Crear Tienda<span className="hidden sm:inline"> Gratis</span>
             </Link>
@@ -51,46 +57,53 @@ export default function Landing() {
       </nav>
 
       {/* Hero Section */}
-      <header className="pt-28 sm:pt-40 pb-16 sm:pb-24 relative overflow-hidden">
-        {/* Decorative blobs */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 bg-green-50 rounded-full blur-3xl -z-10 opacity-70"></div>
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-72 h-72 bg-blue-50 rounded-full blur-3xl -z-10 opacity-70"></div>
+      <header className="relative isolate overflow-hidden bg-[var(--bg-dark)] pb-24 pt-32 sm:pb-32 sm:pt-40">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[860px] bg-[linear-gradient(180deg,var(--bg-gradient-start)_0%,var(--bg-gradient-end)_72%,var(--bg-dark)_100%)] sm:h-[800px]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-400/10 blur-[120px]"
+        />
 
-        <div className="container mx-auto px-6 grid lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-8 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-green-100 bg-green-50 text-green-700 text-xs font-bold uppercase tracking-wide">
+        <div className="container relative z-10 mx-auto px-6 text-center">
+          <div className="mx-auto max-w-4xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-200 shadow-sm backdrop-blur-md">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent-primary)]"></span>
               </span>
               Nuevo: Panel Administrativo
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight leading-tight sm:leading-[1.1] text-gray-900 mt-4 sm:mt-0">
-              Vende por <br className="hidden sm:block" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-600">
+            <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-[-0.04em] text-[var(--text-primary)] sm:text-6xl lg:text-7xl">
+              Vende por{" "}
+              <span className="bg-gradient-to-r from-green-300 to-[var(--accent-primary)] bg-clip-text text-transparent">
                 WhatsApp
               </span>{" "}
+              <br className="hidden sm:block" />
               sin complicaciones
             </h1>
 
-            <p className="text-lg sm:text-xl text-gray-500 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-xl">
               Crea tu catálogo digital en segundos. Tus clientes eligen, el
               pedido te llega al WhatsApp listo para enviar. Sin comisiones
               ocultas.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+            <div className="mt-8 flex justify-center">
               <Link
                 to="/login"
-                className="rounded-full px-8 py-4 text-lg font-bold bg-gray-900 text-white hover:bg-gray-800 transition hover:scale-105 active:scale-95 flex items-center justify-center gap-2 shadow-xl shadow-gray-200"
+                className="flex items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-8 py-4 text-base font-bold text-emerald-950 shadow-[0_16px_50px_-12px_rgba(34,197,94,0.65)] transition hover:-translate-y-0.5 hover:bg-green-400 active:scale-95 sm:text-lg"
               >
                 Comenzar Gratis
                 <svg
-                  className="w-5 h-5"
+                  className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
+                  aria-hidden="true"
                 >
                   <path
                     strokeLinecap="round"
@@ -102,94 +115,248 @@ export default function Landing() {
               </Link>
             </div>
 
-            <div className="flex items-center justify-center lg:justify-start gap-4 text-sm text-gray-500 pt-4">
-              <div className="flex -space-x-2">
-                {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="w-8 h-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center text-xs font-bold text-gray-400"
-                  >
-                    {i}
-                  </div>
-                ))}
-              </div>
-              <p>+2,500 negocios ya confían en nosotros</p>
-            </div>
+            <p className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-emerald-100/70 sm:text-sm">
+              <svg
+                className="h-4 w-4 text-[var(--accent-primary)]"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M5 13l4 4L19 7"
+                />
+              </svg>
+              Sin tarjeta · Listo en segundos
+            </p>
+          </div>
+        </div>
+
+        <div className="relative mt-16 sm:mt-20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 -top-16 bottom-0"
+          >
+            <svg
+              className="h-36 w-full"
+              viewBox="0 0 1440 160"
+              preserveAspectRatio="none"
+            >
+              <path
+                fill="var(--bg-dark)"
+                d="M0 104C360 8 1080 8 1440 104V160H0Z"
+              />
+            </svg>
+            <div className="absolute inset-x-0 bottom-0 top-32 bg-[var(--bg-dark)]" />
           </div>
 
-          {/* Phone Mockup (Light Theme) */}
-          <div className="relative mx-auto lg:ml-auto w-full max-w-sm group perspective-1000">
-            <div className="relative z-10 bg-white border border-gray-200 rounded-[3rem] p-3 shadow-2xl transition-transform duration-500 group-hover:rotate-y-6 group-hover:rotate-x-6 ring-8 ring-gray-50">
-              {/* Notch */}
-              <div className="h-6 w-32 bg-gray-900 absolute top-3 left-1/2 -translate-x-1/2 rounded-b-2xl z-20"></div>
+          <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-16 -top-8 h-40 rounded-full bg-green-500/20 blur-[90px]"
+            />
 
-              {/* Screen Content */}
-              <div className="bg-gray-50 rounded-[2.2rem] overflow-hidden h-[600px] border border-gray-100 relative">
-                {/* App Header */}
-                <div className="bg-white p-6 pt-12 border-b border-gray-100 shadow-sm">
+            <div className="absolute -left-4 -top-6 z-20 hidden items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 shadow-2xl shadow-black/30 backdrop-blur-2xl md:flex lg:-left-20">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-emerald-950 shadow-lg shadow-green-950/30">
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
+                </svg>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-green-300">
+                  Nuevo pedido
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-white">
+                  2x Combo — $45.000
+                </p>
+                <p className="mt-1 text-[11px] text-white/60">
+                  Ahora · Recibido por WhatsApp
+                </p>
+              </div>
+            </div>
+
+            <div className="absolute -right-4 -bottom-6 z-20 hidden items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 shadow-2xl shadow-black/30 backdrop-blur-2xl md:flex lg:-right-16">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-green-300/20 bg-green-400/10 text-green-300">
+                <svg
+                  className="h-5 w-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
+              <div>
+                <p className="text-lg font-black tracking-tight text-white">
+                  0% Comisiones
+                </p>
+                <p className="text-[11px] text-white/60">
+                  Tus ventas son tuyas
+                </p>
+              </div>
+            </div>
+
+            {/* Store UI Preview */}
+            <div className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0d141f] shadow-[0_35px_120px_-25px_rgba(0,0,0,0.85)] ring-1 ring-white/5">
+              <div className="flex h-12 items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 sm:px-5">
+                <div className="flex gap-1.5" aria-hidden="true">
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15"></span>
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15"></span>
+                  <span className="h-2.5 w-2.5 rounded-full bg-white/15"></span>
+                </div>
+                <div className="hidden rounded-full border border-white/10 bg-black/20 px-4 py-1 text-[10px] font-medium text-white/45 sm:block">
+                  Vista previa · /mi-tienda
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"></span>
+                  En línea
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-6">
+                <div className="mb-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-green-400 to-emerald-600 text-emerald-950 shadow-lg shadow-green-950/30">
                       <svg
-                        className="w-5 h-5"
+                        className="h-5 w-5"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
+                        aria-hidden="true"
                       >
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeWidth="2"
                           d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-                        ></path>
+                        />
                       </svg>
                     </div>
                     <div>
-                      <div className="text-gray-900 font-bold text-sm">
+                      <p className="text-sm font-bold text-white sm:text-base">
                         Mi Tienda
-                      </div>
-                      <div className="text-green-600 text-xs font-medium">
-                        Catálogo Digital
-                      </div>
+                      </p>
+                      <p className="text-[11px] text-white/45">
+                        Catálogo digital · Productos destacados
+                      </p>
                     </div>
+                  </div>
+                  <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-semibold text-white/60 sm:flex">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"></span>
+                    Pedidos abiertos
                   </div>
                 </div>
 
-                {/* Products Grid Mockup */}
-                <div className="p-4 grid grid-cols-2 gap-3">
-                  {[1, 2, 3, 4].map((i) => (
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                  {[
+                    {
+                      name: "Combo personal",
+                      price: "$22.500",
+                      image:
+                        "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=500&q=80",
+                    },
+                    {
+                      name: "Hamburguesa clásica",
+                      price: "$24.000",
+                      image:
+                        "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=500&q=80",
+                    },
+                    {
+                      name: "Papas rústicas",
+                      price: "$12.000",
+                      image:
+                        "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=500&q=80",
+                    },
+                    {
+                      name: "Limonada natural",
+                      price: "$8.000",
+                      image:
+                        "https://images.unsplash.com/photo-1621263764928-df1444c5e859?auto=format&fit=crop&w=500&q=80",
+                    },
+                  ].map((product) => (
                     <div
-                      key={i}
-                      className="bg-white rounded-xl p-3 space-y-2 border border-gray-100 shadow-sm"
+                      key={product.name}
+                      className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] p-2.5 shadow-lg shadow-black/10 sm:p-3"
                     >
-                      <div className="aspect-square bg-gray-100 rounded-lg animate-pulse"></div>
-                      <div className="h-3 w-2/3 bg-gray-100 rounded animate-pulse"></div>
-                      <div className="h-3 w-1/3 bg-green-100 rounded"></div>
+                      <div className="h-24 overflow-hidden rounded-xl bg-white/5 sm:h-32">
+                        <img
+                          src={product.image}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      </div>
+                      <p className="mt-3 truncate text-xs font-semibold text-white/85 sm:text-sm">
+                        {product.name}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-white sm:text-base">
+                          {product.price}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-emerald-950 shadow-md shadow-green-950/20"
+                        >
+                          <svg
+                            className="h-3.5 w-3.5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2.5"
+                              d="M12 5v14M5 12h14"
+                            />
+                          </svg>
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>
 
-                {/* Notification Toast Mockup */}
-                <div className="absolute top-28 -right-8 bg-white border border-gray-100 p-3 rounded-xl shadow-xl flex items-center gap-3 animate-bounce-slow">
-                  <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center text-white">
+                <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                  <div className="flex items-center gap-2 text-[10px] text-white/45 sm:text-xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"></span>
+                    Tu catálogo, listo para recibir pedidos
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-[10px] font-bold text-white sm:text-xs">
                     <svg
-                      className="w-4 h-4"
+                      className="h-3.5 w-3.5 text-green-300"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"
+                      aria-hidden="true"
                     >
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth="2"
-                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-                      ></path>
+                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 5h12"
+                      />
                     </svg>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">Nuevo Pedido</div>
-                    <div className="text-sm font-bold text-gray-900">
-                      2x Producto 1
-                    </div>
+                    Carrito · 2
                   </div>
                 </div>
               </div>

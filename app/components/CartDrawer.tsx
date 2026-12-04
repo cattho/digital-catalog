@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { CartItem, Product } from "~/types/catalog";
 import { formatMoney } from "~/lib/money";
 
@@ -33,6 +33,17 @@ export function CartDrawer({
 
   const count = items.reduce((acc, i) => acc + i.quantity, 0);
 
+  useEffect(() => {
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -44,10 +55,15 @@ export function CartDrawer({
         aria-label="Cerrar carrito"
       />
 
-      <aside className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-xl flex flex-col">
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-xl flex flex-col"
+      >
         <div className="p-4 border-b border-gray-200 flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold text-gray-900">
+            <div id="cart-title" className="text-sm font-semibold text-gray-900">
               Tu carrito
             </div>
             <div className="text-xs text-gray-600">{count} artículo(s)</div>
@@ -66,6 +82,7 @@ export function CartDrawer({
               type="button"
               className="rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
               onClick={onClose}
+              autoFocus
             >
               Cerrar
             </button>

@@ -1,87 +1,104 @@
-# Welcome to React Router!
+# CatalogoYa
 
-A modern, production-ready template for building full-stack React applications using React Router.
+Catálogo digital para pequeños negocios: cada tienda tiene su propia URL pública, administra sus productos y recibe pedidos por WhatsApp.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## Características
 
-## Features
+- Catálogo público por tienda en `/:slug`.
+- Carrito de compras y checkout por WhatsApp.
+- Panel de administración de productos y perfil de tienda.
+- Moneda configurable por tienda (COP por defecto; sin conversión automática de divisas).
+- Base preparada para internacionalización ES/EN en una fase posterior.
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+## Stack
 
-## Getting Started
+- **React Router 7** (SSR) + **React 19**
+- **TypeScript**
+- **Tailwind CSS 4**
+- **Supabase** (Auth, Postgres y Storage)
+- **pnpm 12** como gestor de paquetes
 
-### Installation
+## Requisitos
 
-Install the dependencies:
+- Node.js 20 o superior
+- pnpm 12 (`npm install -g pnpm@12`)
 
-```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
+## Instalación
 
 ```bash
-npm run dev
+pnpm install
 ```
 
-Your application will be available at `http://localhost:5173`.
+> pnpm 12 bloquea los scripts de instalación por seguridad. El proyecto ya autoriza `esbuild` en `pnpm-workspace.yaml` mediante `allowBuilds`.
 
-## Building for Production
+## Variables de entorno
 
-Create a production build:
+Copia `.env.example` a `.env` y completa los valores:
 
 ```bash
-npm run build
+cp .env.example .env
 ```
 
-## Deployment
+```env
+VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+VITE_SUPABASE_ANON_KEY=tu_anon_key
+```
 
-### Docker Deployment
+Las variables `VITE_*` se incrustan en el bundle durante el build, por lo que también deben estar disponibles al compilar para producción.
 
-To build and run using Docker:
+### Configuración de Supabase Auth
+
+Para desarrollo local, configura en **Authentication → URL Configuration**:
+
+- **Site URL:** `http://localhost:5173`
+- **Additional Redirect URLs:** `http://localhost:5173/auth/callback`
+
+El registro usa confirmación por email y el callback intercambia el código PKCE por una sesión. Para producción debes agregar también `https://tu-dominio.com/auth/callback` y usar el dominio público como Site URL. No se necesita una `service_role` key en la aplicación.
+
+## Scripts
+
+| Comando | Descripción |
+| --- | --- |
+| `pnpm dev` | Servidor de desarrollo con HMR (`http://localhost:5173`) |
+| `pnpm build` | Build de producción |
+| `pnpm start` | Sirve el build de producción (`http://localhost:3000`) |
+| `pnpm typecheck` | Genera tipos de rutas y ejecuta TypeScript |
+
+## Estructura
+
+```text
+app/
+├── components/        # UI del catálogo público y admin
+├── lib/               # Supabase, carrito, formato de dinero, WhatsApp
+├── routes/            # landing, login, callback Auth, admin y tienda pública (:slug)
+├── types/             # Tipos compartidos
+├── app.css            # Tailwind y tokens de tema
+├── root.tsx           # Layout raíz
+└── routes.ts          # Definición de rutas
+```
+
+## Modelo de datos esperado en Supabase
+
+El código actual consulta estas tablas (falta versionar el esquema y las políticas RLS en el repositorio):
+
+- `profiles`: `id` (uuid, FK a `auth.users`), `slug`, `store_name`, `whatsapp`, `currency`.
+- `products`: `id`, `user_id`, `name`, `price`, `description`, `images` (`text[]`), `image_url`, `created_at`.
+
+Además se usa el bucket público `products` de Supabase Storage.
+
+> **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. Las políticas actuales ya fueron inspeccionadas; el endurecimiento de Storage y las pruebas cruzadas con dos usuarios siguen documentados en `bitacora.md`.
+
+## Deploy con Docker
 
 ```bash
-docker build -t my-app .
+docker build \
+  --build-arg VITE_SUPABASE_URL=https://tu-proyecto.supabase.co \
+  --build-arg VITE_SUPABASE_ANON_KEY=tu_anon_key \
+  -t catalogo .
 
-# Run the container
-docker run -p 3000:3000 my-app
+docker run -p 3000:3000 catalogo
 ```
 
-The containerized application can be deployed to any platform that supports Docker, including:
+## Estado del proyecto
 
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+El detalle de avances, hallazgos y próximos pasos se mantiene en [`bitacora.md`](./bitacora.md).

@@ -34,13 +34,13 @@ export function ProductModal({
 
   // Bloquear el scroll del body cuando el modal está abierto
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     return () => {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen]);
 
@@ -54,9 +54,16 @@ export function ProductModal({
         aria-label="Cerrar modal"
       />
       
-      <div className="relative w-full max-w-2xl max-h-[90vh] sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-modal-title"
+        className="relative w-full max-w-2xl max-h-[90vh] sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+      >
         <button
           onClick={onClose}
+          aria-label="Cerrar"
+          autoFocus
           className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center bg-white/80 backdrop-blur-md text-gray-700 hover:bg-gray-100 rounded-full transition shadow-sm"
         >
           ✕
@@ -82,7 +89,7 @@ export function ProductModal({
                         prev === 0 ? product.images!.length - 1 : prev - 1
                       );
                     }}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-0 group-hover:opacity-100 transition-all active:scale-95"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95"
                     aria-label="Imagen anterior"
                   >
                     <ChevronLeft className="w-6 h-6" />
@@ -94,7 +101,7 @@ export function ProductModal({
                         prev === product.images!.length - 1 ? 0 : prev + 1
                       );
                     }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-0 group-hover:opacity-100 transition-all active:scale-95"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95"
                     aria-label="Siguiente imagen"
                   >
                     <ChevronRight className="w-6 h-6" />
@@ -135,7 +142,10 @@ export function ProductModal({
           
           <div className="p-6 sm:p-8 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <h2 className="text-2xl font-bold text-gray-900 leading-tight">
+              <h2
+                id="product-modal-title"
+                className="text-2xl font-bold text-gray-900 leading-tight"
+              >
                 {product.name}
               </h2>
               <div className="text-2xl font-extrabold text-green-600 whitespace-nowrap">

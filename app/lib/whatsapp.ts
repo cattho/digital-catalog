@@ -43,11 +43,22 @@ export function generateWhatsAppMessage(input: WhatsAppMessageInput) {
 }
 
 export function buildWhatsAppUrl(phoneE164: string, encodedMessage: string) {
-  let normalized = phoneE164.replace(/\D/g, "");
+  const raw = phoneE164.trim();
+  let normalized = raw.replace(/\D/g, "");
 
-  // Fix for Colombia: If number is 10 digits (mobile), prepend 57
-  if (normalized.length === 10) {
+  // Compatibilidad con registros antiguos de Colombia guardados sin +57.
+  // Los números nuevos se guardan en E.164 y conservan su propio indicativo.
+  if (!raw.startsWith("+") && normalized.length === 10) {
     normalized = `57${normalized}`;
+  }
+
+  // Algunos usuarios escriben el prefijo internacional como 00.
+  if (normalized.startsWith("00")) {
+    normalized = normalized.slice(2);
+  }
+
+  if (!normalized) {
+    return `https://wa.me/?text=${encodedMessage}`;
   }
 
   return `https://wa.me/${normalized}?text=${encodedMessage}`;

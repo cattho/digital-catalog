@@ -18,6 +18,8 @@ import {
   SUPPORTED_CURRENCIES,
   normalizeCurrency,
 } from "~/lib/currencies";
+import { normalizePhoneForStorage } from "~/lib/phone";
+import PhoneInput from "~/components/PhoneInput";
 import {
   Check,
   CheckCircle2,
@@ -529,17 +531,16 @@ export default function AdminRoute() {
   };
 
   const validateAndCleanWhatsapp = (number: string) => {
-    // Remove +57, spaces, and non-numeric chars
-    let clean = number.replace(/\+57/g, "").replace(/\D/g, "");
+    const { e164 } = normalizePhoneForStorage(number);
 
-    // Check if it looks like a valid local number (e.g. 10 digits for mobile)
-    if (clean.length < 10) {
+    if (!e164) {
       alert(
-        "El número de WhatsApp parece incompleto. Asegúrate de poner los 10 dígitos (ej: 3001234567).",
+        "Ingresa un número de WhatsApp válido. Elige el país y escribe el número local, sin el código de país.",
       );
       return null;
     }
-    return clean;
+
+    return e164;
   };
 
   const handleUpdateProfile = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -908,19 +909,17 @@ export default function AdminRoute() {
               />
             </div>
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Número de WhatsApp (solo dígitos locales, sin +57)
+              <label
+                htmlFor="create-profile-whatsapp"
+                className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+              >
+                WhatsApp de contacto
               </label>
-              <input
+              <PhoneInput
+                id="create-profile-whatsapp"
                 name="whatsapp"
-                type="tel"
-                className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
-                placeholder="300 123 4567"
+                required
               />
-              <p className="mt-1 text-xs text-slate-400">
-                Ejemplo: 3001234567. El código de país (+57) se agrega
-                automáticamente.
-              </p>
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -1995,17 +1994,12 @@ export default function AdminRoute() {
                       >
                         WhatsApp de contacto
                       </label>
-                      <input
+                      <PhoneInput
                         id="store-whatsapp"
                         name="whatsapp"
-                        type="tel"
-                        defaultValue={profile.whatsapp || ""}
-                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
-                        placeholder="300 123 4567"
+                        defaultValue={profile.whatsapp}
+                        required
                       />
-                      <p className="mt-1 text-xs text-slate-400">
-                        Solo dígitos locales, sin +57. Ejemplo: 3001234567.
-                      </p>
                     </div>
 
                     <div className="sm:col-span-2">

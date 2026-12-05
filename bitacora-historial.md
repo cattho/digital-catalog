@@ -473,6 +473,60 @@ pnpm start
 
 ---
 
+### 2026-12-05 — Sesión 08: correo de confirmación, dominio de Vercel y WhatsApp internacional
+
+**Objetivo:** resolver los tres problemas reportados al crear una cuenta nueva: correo genérico “verify your email”, confirmación que vuelve a `localhost:3000` en lugar de Vercel y WhatsApp limitado al indicativo +57.
+
+#### Diagnóstico
+
+- El texto del correo proviene de la plantilla **Confirm signup** de Supabase, no del código de la app.
+- `localhost:3000` aparece cuando Supabase cae al Site URL porque el `emailRedirectTo` no está permitido; el proyecto está desplegado en `https://digital-catalog-one.vercel.app`.
+- El admin eliminaba `+57` y guardaba solo 10 dígitos; `buildWhatsAppUrl` volvía a anteponer 57 a cualquier número de esa longitud.
+- El flujo PKCE también depende de la cookie del navegador del registro; para que el enlace funcione en otro dispositivo se agregó `token_hash` + `verifyOtp`.
+
+#### Acciones realizadas
+
+1. **Teléfonos internacionales:** se instaló `libphonenumber-js`. Nuevo `app/lib/phone.ts` con catálogo de países en español, banderas, indicativos, ejemplos, parseo y validación. Nuevo `app/components/PhoneInput.tsx` con Colombia por defecto y primero, grupo de países frecuentes, selector completo, formato nacional, error en vivo, vista previa internacional y pegado de números con `+`.
+2. **Almacenamiento compatible:** el admin ahora guarda `profiles.whatsapp` en E.164 (`+573001234567`). Los números antiguos de 10 dígitos se interpretan como Colombia al leerlos o guardarlos; no requiere migración.
+3. **Checkout por WhatsApp:** `buildWhatsAppUrl` usa el indicativo incluido en E.164 y solo conserva el fallback +57 para valores legados de 10 dígitos sin `+`.
+4. **Monedas:** se amplió la lista con BOB, CRC, DOP, GTQ, HNL, NIO, PAB, PYG, UYU, VES y otras divisas globales.
+5. **Callback de autenticación:** `/auth/callback` acepta `code` (PKCE) y `token_hash` + `type=email` (`verifyOtp`), siempre redirigiendo a `/admin` y registrando errores de Supabase.
+6. **Registro:** mensaje de éxito con el correo destino y aviso de spam; botón **Reenviar correo de confirmación** usando `supabase.auth.resend({ type: "signup" })`; manejo amable de límites de envío.
+7. **Documentación Supabase:** nueva guía `docs/supabase-auth.md` y plantilla HTML de marca `docs/supabase/confirm-signup.html`. README actualizado con Site URL de Vercel, Redirect URLs y formato E.164.
+
+#### Archivos tocados
+
+| Archivo | Cambio |
+| --- | --- |
+| `package.json`, `pnpm-lock.yaml` | Nueva dependencia `libphonenumber-js` |
+| `app/lib/phone.ts` | Nuevo; países, parseo, formato y E.164 |
+| `app/components/PhoneInput.tsx` | Nuevo; selector de país + número nacional |
+| `app/routes/admin.tsx` | PhoneInput en configuración y creación de perfil; validación internacional |
+| `app/lib/whatsapp.ts` | URL con indicativo E.164 y fallback legado |
+| `app/lib/currencies.ts` | Más monedas |
+| `app/routes/auth.callback.tsx` | Soporte `token_hash`/`verifyOtp` |
+| `app/routes/login.tsx` | Mensaje, reenvío y errores de rate limit |
+| `docs/supabase-auth.md`, `docs/supabase/confirm-signup.html` | Guía y plantilla de correo |
+| `README.md`, `bitacora.md` | Documentación actualizada |
+
+#### Verificación
+
+- `pnpm typecheck` ✅.
+- `pnpm build` ✅ sin errores.
+- Smoke test del build en puerto 3100: `/` y `/login` → 200; `/admin` → 302 `/login`; `/auth/callback` → 302 `/login?error=email-confirmation`.
+- Callback con `token_hash=prueba&type=email`: Supabase respondió “Email link is invalid or has expired” y la app redirigió correctamente al error controlado.
+- No se hicieron migraciones, cambios en datos reales, commits ni pushes.
+
+#### Pendientes para el usuario
+
+1. Aplicar en Supabase **Authentication → URL Configuration**: Site URL `https://digital-catalog-one.vercel.app` y Redirect URLs de producción + localhost.
+2. Pegar la plantilla `docs/supabase/confirm-signup.html` en **Confirm signup** con el asunto de CatalogoYa.
+3. Crear una cuenta nueva y probar el enlace en Vercel y, si se desea, en otro dispositivo.
+4. Probar un número de Perú (+51) y otro país en Configuración; verificar el enlace de WhatsApp.
+5. Para producción real, configurar SMTP transaccional con remitente de marca y dominio autenticado.
+
+---
+
 ## Revisión técnica priorizada
 
 ### P0 — Bloqueantes de seguridad y datos

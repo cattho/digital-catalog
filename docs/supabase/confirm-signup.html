@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confirma tu correo en CatalogoYa</title>
+  </head>
+  <body style="margin:0;padding:0;background:#0b1220;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+      Confirma tu correo para activar tu tienda en CatalogoYa.
+    </div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b1220;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+            <tr>
+              <td style="padding:0 8px 20px;">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="width:40px;height:40px;border-radius:12px;background:#22c55e;color:#052e16;font-size:20px;font-weight:800;text-align:center;line-height:40px;">C</td>
+                    <td style="padding-left:12px;color:#ffffff;font-size:18px;font-weight:700;">CatalogoYa</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="background:#ffffff;border-radius:20px;padding:36px 32px;">
+                <p style="margin:0 0 8px;color:#16a34a;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;">Confirma tu cuenta</p>
+                <h1 style="margin:0 0 16px;color:#0f172a;font-size:26px;line-height:1.2;font-weight:800;">Estás a un clic de tener tu catálogo listo</h1>
+                <p style="margin:0 0 12px;color:#475569;font-size:15px;line-height:1.7;">Hola,</p>
+                <p style="margin:0 0 24px;color:#475569;font-size:15px;line-height:1.7;">Recibimos tu registro en CatalogoYa. Confirma tu correo para activar tu cuenta y empezar a compartir tu tienda por WhatsApp.</p>
+
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+                  <tr>
+                    <td style="border-radius:12px;background:#22c55e;">
+                      <a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end }}?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:14px 28px;color:#052e16;font-size:15px;font-weight:700;text-decoration:none;border-radius:12px;">Confirmar mi correo</a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0 0 8px;color:#64748b;font-size:13px;line-height:1.6;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
+                <p style="margin:0 0 24px;word-break:break-all;color:#16a34a;font-size:12px;line-height:1.6;">
+                  <a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end }}?token_hash={{ .TokenHash }}&amp;type=email" style="color:#16a34a;">{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end }}?token_hash={{ .TokenHash }}&amp;type=email</a>
+                </p>
+
+                <hr style="border:none;border-top:1px solid #e2e8f0;margin:0 0 20px;" />
+                <p style="margin:0;color:#64748b;font-size:12px;line-height:1.6;">Este correo se envió a <strong style="color:#334155;">{{ .Email }}</strong>. Si no creaste una cuenta, puedes ignorarlo.</p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:20px 8px 0;text-align:center;color:#64748b;font-size:12px;line-height:1.6;">
+                © CatalogoYa · Catálogos digitales para vender por WhatsApp
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

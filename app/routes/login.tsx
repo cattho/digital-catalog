@@ -45,6 +45,13 @@ function friendlyAuthError(message: string) {
   if (normalized.includes("password should be at least")) {
     return "La contraseña debe tener al menos 6 caracteres.";
   }
+  if (
+    normalized.includes("for security purposes") ||
+    normalized.includes("rate limit") ||
+    normalized.includes("too many requests")
+  ) {
+    return "Espera un momento antes de solicitar otro correo.";
+  }
 
   return message;
 }
@@ -61,10 +68,18 @@ export default function Login() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false); // Nuevo estado para bloqueo de botón
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const handleAuth = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setMessage("");
+    setPendingEmail(null);
+    setResendFeedback(null);
     setIsLoading(true); // Activamos carga
 
     const formData = new FormData(e.currentTarget);
@@ -110,7 +125,10 @@ export default function Login() {
 
         if (error) throw error;
 
-        setMessage("Cuenta creada. Revisa tu email para confirmar.");
+        setPendingEmail(email);
+        setMessage(
+          `Cuenta creada. Enviamos un correo de confirmación a ${email}. Si no lo ves en unos minutos, revisa la carpeta de spam.`,
+        );
         setIsSignUp(false);
       } else {
         // --- LÓGICA DE LOGIN ---
@@ -134,6 +152,42 @@ export default function Login() {
       );
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!pendingEmail || isResending) return;
+
+    setIsResending(true);
+    setResendFeedback(null);
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: pendingEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) throw error;
+
+      setResendFeedback({
+        type: "success",
+        message:
+          "Correo reenviado. Revisa tu bandeja de entrada y la carpeta de spam.",
+      });
+    } catch (error) {
+      setResendFeedback({
+        type: "error",
+        message: friendlyAuthError(
+          error instanceof Error
+            ? error.message
+            : "No se pudo reenviar el correo.",
+        ),
+      });
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -306,10 +360,46 @@ export default function Login() {
 
               {message && (
                 <div
-                  role={message.includes("creada") ? "status" : "alert"}
-                  className={`mt-6 rounded-xl border p-4 text-sm font-medium ${message.includes("creada") ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200" : "border-red-400/20 bg-red-400/10 text-red-200"}`}
+                  role={pendingEmail ? "status" : "alert"}
+                  className={`mt-6 rounded-xl border p-4 text-sm font-medium ${
+                    pendingEmail
+                      ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
+                      : "border-red-400/20 bg-red-400/10 text-red-200"
+                  }`}
                 >
-                  {message}
+                  <p>{message}</p>
+
+                  {pendingEmail && (
+                    <div className="mt-3 border-t border-emerald-300/20 pt-3">
+                      <button
+                        type="button"
+                        onClick={handleResendConfirmation}
+                        disabled={isResending}
+                        className="text-xs font-bold text-emerald-100 underline underline-offset-2 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isResending
+                          ? "Enviando..."
+                          : "Reenviar correo de confirmación"}
+                      </button>
+
+                      {resendFeedback && (
+                        <p
+                          role={
+                            resendFeedback.type === "success"
+                              ? "status"
+                              : "alert"
+                          }
+                          className={`mt-2 text-xs ${
+                            resendFeedback.type === "success"
+                              ? "text-emerald-200/80"
+                              : "text-red-200"
+                          }`}
+                        >
+                          {resendFeedback.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -446,6 +536,8 @@ export default function Login() {
                   onClick={() => {
                     setIsSignUp(!isSignUp);
                     setMessage("");
+                    setPendingEmail(null);
+                    setResendFeedback(null);
                   }}
                 >
                   {isSignUp

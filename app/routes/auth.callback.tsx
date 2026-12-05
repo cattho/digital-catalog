@@ -1,14 +1,23 @@
 import { redirect } from "react-router";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "~/lib/supabase.server";
 import type { Route } from "./+types/auth.callback";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
+  const tokenHash = url.searchParams.get("token_hash");
+  const type = url.searchParams.get("type") as EmailOtpType | null;
+  const authError = url.searchParams.get("error_description");
   const { supabase, headers } = createSupabaseServerClient(request);
 
   headers.set("Cache-Control", "private, no-store");
 
+  if (authError) {
+    console.error("Supabase rechazó el enlace de confirmación:", authError);
+  }
+
+  // Flujo PKCE: el enlace de confirmación vuelve con un código.
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
@@ -16,7 +25,21 @@ export async function loader({ request }: Route.LoaderArgs) {
       throw redirect("/admin", { headers });
     }
 
-    console.error("No se pudo confirmar la sesión:", error.message);
+    console.error("No se pudo confirmar la sesión PKCE:", error.message);
+  }
+
+  // Flujo token_hash: funciona aunque el correo se abra en otro dispositivo.
+  if (tokenHash && type) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type,
+    });
+
+    if (!error) {
+      throw redirect("/admin", { headers });
+    }
+
+    console.error("No se pudo verificar el token del correo:", error.message);
   }
 
   throw redirect("/login?error=email-confirmation", { headers });

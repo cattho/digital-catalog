@@ -212,7 +212,7 @@ export function CatalogPage({
         ) : (
           <>
             <section className="pt-10 sm:pt-16 lg:pt-20">
-              <div className="grid gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-14">
+              <div className="grid gap-10 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-center lg:gap-14">
                 <div
                   className="min-w-0"
                   style={{ containerType: "inline-size" }}
@@ -262,7 +262,7 @@ export function CatalogPage({
                 <div className="relative">
                   <div
                     aria-hidden="true"
-                    className="absolute -right-6 top-12 h-36 w-36 rounded-full bg-[var(--store-lime)]/60 blur-3xl sm:h-52 sm:w-52"
+                    className="absolute -right-4 top-12 h-36 w-36 rounded-full bg-[var(--store-lime)]/60 blur-3xl sm:-right-6 sm:h-52 sm:w-52"
                   />
                   <button
                     type="button"

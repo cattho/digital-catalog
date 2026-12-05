@@ -19,7 +19,7 @@ export function ProductCard({
   const imageSrc = product.images?.[0] || product.imageUrl;
 
   return (
-    <article className="group relative">
+    <article className="group relative min-w-0">
       <button
         type="button"
         onClick={onClickProduct}

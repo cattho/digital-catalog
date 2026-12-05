@@ -48,12 +48,19 @@ Las variables `VITE_*` se incrustan en el bundle durante el build, por lo que ta
 
 ### Configuración de Supabase Auth
 
-Para desarrollo local, configura en **Authentication → URL Configuration**:
+El registro usa confirmación por email y el callback acepta `code` (PKCE) o `token_hash`. En **Authentication → URL Configuration**:
 
-- **Site URL:** `http://localhost:5173`
-- **Additional Redirect URLs:** `http://localhost:5173/auth/callback`
+- **Site URL:** `https://digital-catalog-one.vercel.app` (o tu dominio público de producción).
+- **Additional Redirect URLs:**
+  - `https://digital-catalog-one.vercel.app/auth/callback`
+  - `http://localhost:5173/auth/callback` (desarrollo con `pnpm dev`)
+  - `http://localhost:3000/auth/callback` (opcional, `pnpm start`)
 
-El registro usa confirmación por email y el callback intercambia el código PKCE por una sesión. Para producción debes agregar también `https://tu-dominio.com/auth/callback` y usar el dominio público como Site URL. No se necesita una `service_role` key en la aplicación.
+`emailRedirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL; por eso los enlaces podían terminar en `localhost:3000`.
+
+Personaliza la plantilla **Confirm signup** para que el correo diga CatalogoYa y use el flujo `token_hash`. La guía paso a paso, el HTML listo para pegar y las recomendaciones de SMTP están en [`docs/supabase-auth.md`](./docs/supabase-auth.md).
+
+No se necesita una `service_role` key en la aplicación.
 
 ## Scripts
 
@@ -82,6 +89,7 @@ app/
 El código actual consulta estas tablas (falta versionar el esquema y las políticas RLS en el repositorio):
 
 - `profiles`: `id` (uuid, FK a `auth.users`), `slug`, `store_name`, `whatsapp`, `currency`.
+  - `whatsapp` se guarda en E.164 (`+573001234567`); los números antiguos de 10 dígitos se interpretan como Colombia para mantener compatibilidad.
 - `products`: `id`, `user_id`, `name`, `price`, `description`, `images` (`text[]`), `image_url`, `created_at`.
 
 Además se usa el bucket público `products` de Supabase Storage.

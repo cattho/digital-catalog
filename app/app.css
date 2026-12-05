@@ -26,6 +26,14 @@ body {
   @apply bg-white text-gray-900;
 }
 
+/* Evita el scroll horizontal por elementos decorativos que sangran hacia el
+   borde (glows, badges). `clip` no crea contenedor de scroll, por lo que el
+   header sticky sigue funcionando. */
+html,
+body {
+  overflow-x: clip;
+}
+
 @keyframes store-fade-in {
   from {
     opacity: 0;

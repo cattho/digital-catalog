@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data, redirect, useNavigate } from "react-router";
 import { supabase } from "~/lib/supabase";
 import { createSupabaseServerClient } from "~/lib/supabase.server";
@@ -7,10 +7,41 @@ import type { Route } from "./+types/admin";
 import LoadingSpinner from "~/components/LoadingSpinner";
 import { formatMoney } from "~/lib/money";
 import {
+  buildStateCaption,
+  generateStateImage,
+  MAX_STATE_IMAGE_PRODUCTS,
+  STATE_IMAGE_HEIGHT,
+  STATE_IMAGE_WIDTH,
+} from "~/lib/state-image";
+import {
   DEFAULT_CURRENCY,
   SUPPORTED_CURRENCIES,
   normalizeCurrency,
 } from "~/lib/currencies";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  ImagePlus,
+  Images,
+  Link2,
+  Loader2,
+  LogOut,
+  MessageCircle,
+  Package,
+  Pencil,
+  Plus,
+  Settings,
+  Share2,
+  Smartphone,
+  Sparkles,
+  Store,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { supabase, headers } = createSupabaseServerClient(request);
@@ -57,6 +88,14 @@ type ImageItem = {
   file?: File;
 };
 
+type AdminSection = "products" | "share" | "settings";
+
+const NAV_ITEMS = [
+  { id: "products", label: "Productos", icon: Package },
+  { id: "share", label: "Compartir", icon: Share2 },
+  { id: "settings", label: "Configuración", icon: Settings },
+] as const;
+
 function createImageId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -75,6 +114,84 @@ export default function AdminRoute() {
   const [isUploading, setIsUploading] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+
+  const [activeSection, setActiveSection] = useState<AdminSection>("products");
+  const [storeOrigin, setStoreOrigin] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [slugPreview, setSlugPreview] = useState("");
+
+  const [selectedStateProductIds, setSelectedStateProductIds] = useState<
+    string[]
+  >([]);
+  const [isGeneratingState, setIsGeneratingState] = useState(false);
+  const [statePreview, setStatePreview] = useState<{
+    url: string;
+    blob: Blob;
+  } | null>(null);
+  const [stateCaption, setStateCaption] = useState("");
+  const [stateFeedback, setStateFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [isSharingState, setIsSharingState] = useState(false);
+  const [captionCopied, setCaptionCopied] = useState(false);
+  const [canShareStateFiles, setCanShareStateFiles] = useState(false);
+  const statePreviewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setStoreOrigin(window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    if (profile?.slug) setSlugPreview(profile.slug);
+  }, [profile?.slug]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [activeSection]);
+
+  useEffect(() => {
+    setSelectedStateProductIds((previous) => {
+      const next = previous.filter((id) =>
+        products.some((product) => product.id === id),
+      );
+      return next.length === previous.length ? previous : next;
+    });
+  }, [products]);
+
+  useEffect(() => {
+    return () => {
+      if (statePreviewUrlRef.current) {
+        URL.revokeObjectURL(statePreviewUrlRef.current);
+        statePreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || typeof File === "undefined") {
+      return;
+    }
+
+    try {
+      const probe = new File([new Blob()], "estado.png", {
+        type: "image/png",
+      });
+      setCanShareStateFiles(
+        typeof navigator.share === "function" &&
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [probe] }),
+      );
+    } catch {
+      setCanShareStateFiles(false);
+    }
+  }, []);
 
   const clearImages = () => {
     imageItems.forEach((item) => {
@@ -253,10 +370,12 @@ export default function AdminRoute() {
         setProducts((prev) => [mapProduct(data), ...prev]);
       }
 
+      setIsProductModalOpen(false);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
       setDraft(emptyProduct());
       clearImages();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
       alert(
         error instanceof Error
@@ -286,8 +405,6 @@ export default function AdminRoute() {
         url,
       })),
     );
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCancelEdit = () => {
@@ -295,6 +412,39 @@ export default function AdminRoute() {
     setEditingId(null);
     clearImages();
   };
+
+  const openCreateProductModal = () => {
+    handleCancelEdit();
+    setIsProductModalOpen(true);
+  };
+
+  const openEditProductModal = (product: Product) => {
+    handleEdit(product);
+    setIsProductModalOpen(true);
+  };
+
+  const closeProductModal = () => {
+    if (isSubmitting) return;
+    setIsProductModalOpen(false);
+    handleCancelEdit();
+  };
+
+  useEffect(() => {
+    if (!isProductModalOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeProductModal();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isProductModalOpen, isSubmitting, imageItems]);
 
   useEffect(() => {
     const checkUser = async () => {
@@ -362,8 +512,6 @@ export default function AdminRoute() {
     navigate("/");
   };
 
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
-
   const validateSlug = (slug: string) => {
     const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -407,31 +555,45 @@ export default function AdminRoute() {
     const cleanWhatsapp = validateAndCleanWhatsapp(rawWhatsapp);
     if (!cleanWhatsapp) return;
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        store_name: storeName,
-        slug: slug,
-        whatsapp: cleanWhatsapp,
-        currency,
-      })
-      .eq("id", profile.id);
+    setIsSavingProfile(true);
+    setProfileFeedback(null);
 
-    if (error) {
-      const message = error.message.includes("duplicate key")
-        ? "Esa URL ya está en uso. Elige otra."
-        : error.message;
-      alert("Error al actualizar: " + message);
-    } else {
-      alert("¡Tienda actualizada!");
-      setProfile({
-        ...profile,
-        store_name: storeName,
-        slug: slug,
-        whatsapp: cleanWhatsapp,
-        currency,
-      });
-      setIsEditingProfile(false);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          store_name: storeName,
+          slug: slug,
+          whatsapp: cleanWhatsapp,
+          currency,
+        })
+        .eq("id", profile.id);
+
+      if (error) {
+        const message = error.message.includes("duplicate key")
+          ? "Esa URL ya está en uso. Elige otra."
+          : error.message;
+        setProfileFeedback({
+          type: "error",
+          message: "No se pudo guardar: " + message,
+        });
+      } else {
+        setProfile({
+          ...profile,
+          store_name: storeName,
+          slug: slug,
+          whatsapp: cleanWhatsapp,
+          currency,
+        });
+        setSlugPreview(slug);
+        setProfileFeedback({
+          type: "success",
+          message: "Cambios guardados correctamente.",
+        });
+        window.setTimeout(() => setProfileFeedback(null), 4000);
+      }
+    } finally {
+      setIsSavingProfile(false);
     }
   };
 
@@ -474,59 +636,300 @@ export default function AdminRoute() {
     }
   };
 
+  const storeUrl = profile?.slug ? `${storeOrigin}/${profile.slug}` : "";
+
+  const copyStoreLink = async () => {
+    if (!profile?.slug) return;
+    const url = `${window.location.origin}/${profile.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert(
+        "No se pudo copiar el enlace. Puedes copiarlo manualmente desde el campo.",
+      );
+    }
+  };
+
+  const shareCatalogOnWhatsApp = () => {
+    if (!profile?.slug) return;
+    const url = `${window.location.origin}/${profile.slug}`;
+    const message = `¡Hola! Te comparto el catálogo de ${
+      profile.store_name || "mi tienda"
+    }: ${url} — Puedes hacer tu pedido directamente por WhatsApp.`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
+  const selectedStateProducts = selectedStateProductIds
+    .map((id) => products.find((product) => product.id === id))
+    .filter((product): product is Product => Boolean(product));
+
+  const resetStatePreview = () => {
+    if (statePreviewUrlRef.current) {
+      URL.revokeObjectURL(statePreviewUrlRef.current);
+      statePreviewUrlRef.current = null;
+    }
+    setStatePreview(null);
+    setStateCaption("");
+    setCaptionCopied(false);
+  };
+
+  const toggleStateProduct = (productId: string) => {
+    setStateFeedback(null);
+
+    if (selectedStateProductIds.includes(productId)) {
+      setSelectedStateProductIds((previous) =>
+        previous.filter((id) => id !== productId),
+      );
+      resetStatePreview();
+      return;
+    }
+
+    if (selectedStateProductIds.length >= MAX_STATE_IMAGE_PRODUCTS) {
+      setStateFeedback({
+        type: "error",
+        message: `Puedes seleccionar hasta ${MAX_STATE_IMAGE_PRODUCTS} productos por imagen.`,
+      });
+      return;
+    }
+
+    setSelectedStateProductIds((previous) => [...previous, productId]);
+    resetStatePreview();
+  };
+
+  const clearStateSelection = () => {
+    setSelectedStateProductIds([]);
+    resetStatePreview();
+    setStateFeedback(null);
+  };
+
+  const handleGenerateStateImage = async () => {
+    if (!profile?.slug) return;
+
+    if (selectedStateProducts.length === 0) {
+      setStateFeedback({
+        type: "error",
+        message: "Selecciona al menos un producto para generar la imagen.",
+      });
+      return;
+    }
+
+    setIsGeneratingState(true);
+    setStateFeedback(null);
+    setCaptionCopied(false);
+
+    try {
+      const input = {
+        products: selectedStateProducts,
+        storeName: profile.store_name || "Mi tienda",
+        storeUrl: `${window.location.origin}/${profile.slug}`,
+        currency: normalizeCurrency(profile.currency),
+      };
+
+      const blob = await generateStateImage(input);
+
+      if (statePreviewUrlRef.current) {
+        URL.revokeObjectURL(statePreviewUrlRef.current);
+      }
+
+      const previewUrl = URL.createObjectURL(blob);
+      statePreviewUrlRef.current = previewUrl;
+      setStatePreview({ url: previewUrl, blob });
+      setStateCaption(buildStateCaption(input));
+    } catch (error) {
+      setStateFeedback({
+        type: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "No se pudo generar la imagen. Intenta de nuevo.",
+      });
+    } finally {
+      setIsGeneratingState(false);
+    }
+  };
+
+  const triggerStateDownload = () => {
+    if (!statePreview) return;
+    const link = document.createElement("a");
+    link.href = statePreview.url;
+    link.download = `estado-${profile?.slug || "tienda"}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const handleDownloadStateImage = () => {
+    triggerStateDownload();
+    setStateFeedback({
+      type: "success",
+      message:
+        "Imagen descargada. Súbela a WhatsApp → Mi estado y pega el texto cuando publiques.",
+    });
+  };
+
+  const copyStateCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(stateCaption);
+      setCaptionCopied(true);
+      window.setTimeout(() => setCaptionCopied(false), 2500);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopyStateCaption = async () => {
+    const copied = await copyStateCaption();
+
+    if (copied) {
+      setStateFeedback({
+        type: "success",
+        message: "Texto copiado. Pégalo al publicar tu Estado.",
+      });
+    } else {
+      setStateFeedback({
+        type: "error",
+        message: "No se pudo copiar el texto. Puedes seleccionarlo manualmente.",
+      });
+    }
+  };
+
+  const handleShareStateImage = async () => {
+    if (!statePreview) return;
+
+    const file = new File(
+      [statePreview.blob],
+      `estado-${profile?.slug || "tienda"}.png`,
+      { type: "image/png" },
+    );
+    const shareData: ShareData = {
+      title: `Estado de ${profile?.store_name || "mi tienda"}`,
+      files: [file],
+      text: stateCaption,
+    };
+
+    let canShareFile = false;
+    try {
+      canShareFile =
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare(shareData);
+    } catch {
+      canShareFile = false;
+    }
+
+    setIsSharingState(true);
+    setStateFeedback(null);
+
+    const textCopied = await copyStateCaption();
+
+    if (!canShareFile) {
+      triggerStateDownload();
+      setStateFeedback({
+        type: "success",
+        message: textCopied
+          ? "Imagen descargada y texto copiado. Súbela a WhatsApp → Mi estado y pega el texto."
+          : "Imagen descargada. Súbela a WhatsApp → Mi estado y copia el texto manualmente.",
+      });
+      setIsSharingState(false);
+      return;
+    }
+
+    try {
+      await navigator.share(shareData);
+      setStateFeedback({
+        type: "success",
+        message: textCopied
+          ? "Imagen enviada al menú de compartir. El texto quedó copiado para pegarlo en tu Estado."
+          : "Imagen enviada al menú de compartir. Usa “Copiar texto” si lo necesitas.",
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        if (textCopied) {
+          setStateFeedback({
+            type: "success",
+            message:
+              "Texto copiado. Puedes publicar la imagen en tu Estado cuando quieras.",
+          });
+        }
+      } else {
+        triggerStateDownload();
+        setStateFeedback({
+          type: "success",
+          message: textCopied
+            ? "No se pudo abrir el menú de compartir. Descargamos la imagen y copiamos el texto."
+            : "No se pudo abrir el menú de compartir. Descargamos la imagen para que la subas a tu Estado.",
+        });
+      }
+    } finally {
+      setIsSharingState(false);
+    }
+  };
+
   if (loading)
     return (
-      <div className="p-10 text-center text-gray-500">
-        Cargando...
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 text-slate-500">
         <LoadingSpinner />
+        <p className="-mt-16 text-sm font-medium">Cargando tu tienda...</p>
       </div>
     );
 
   if (!profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-surface)] p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full text-center space-y-6">
-          <h2 className="text-2xl font-bold text-gray-900">¡Casi listo!</h2>
-          <p className="text-gray-600">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <Store className="h-6 w-6" />
+          </div>
+          <h2 className="text-center text-2xl font-bold text-slate-900">
+            ¡Casi listo!
+          </h2>
+          <p className="mt-2 text-center text-sm text-slate-600">
             Parece que tu tienda no se configuró correctamente al registrarte.
             Completa estos datos para terminar.
           </p>
 
-          <form onSubmit={handleCreateProfile} className="space-y-4 text-left">
+          <form onSubmit={handleCreateProfile} className="mt-6 space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-800">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Nombre de tu Tienda
               </label>
               <input
                 name="storeName"
                 required
-                className="block w-full border rounded-lg p-2 mt-1"
+                className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
                 placeholder="Ej. Moda Express"
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-800">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Número de WhatsApp (solo dígitos locales, sin +57)
               </label>
               <input
                 name="whatsapp"
                 type="tel"
-                className="block w-full border rounded-lg p-2 mt-1"
+                className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
                 placeholder="300 123 4567"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="mt-1 text-xs text-slate-400">
                 Ejemplo: 3001234567. El código de país (+57) se agrega
                 automáticamente.
               </p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-800">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Moneda
               </label>
               <select
                 name="currency"
                 defaultValue={DEFAULT_CURRENCY}
-                className="block w-full border rounded-lg p-2 mt-1 bg-white"
+                className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
               >
                 {SUPPORTED_CURRENCIES.map((currency) => (
                   <option key={currency.code} value={currency.code}>
@@ -536,11 +939,11 @@ export default function AdminRoute() {
               </select>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-800">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 URL deseada
               </label>
-              <div className="flex items-center border rounded-lg bg-gray-50 px-3 mt-1">
-                <span className="text-gray-500 text-sm">/</span>
+              <div className="mt-1.5 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 transition-all focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-100">
+                <span className="text-sm text-slate-400">/</span>
                 <input
                   name="slug"
                   required
@@ -554,21 +957,21 @@ export default function AdminRoute() {
                   onInput={(e) => {
                     e.currentTarget.value = e.currentTarget.value.toLowerCase();
                   }}
-                  className="bg-transparent w-full p-2 outline-none"
+                  className="w-full bg-transparent p-2.5 text-sm text-slate-900 outline-none"
                   placeholder="moda-express"
                 />
               </div>
             </div>
             <button
               type="submit"
-              className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition"
+              className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99]"
             >
               Guardar y Continuar
             </button>
           </form>
           <button
             onClick={handleLogout}
-            className="text-gray-500 text-sm underline"
+            className="mt-4 w-full text-center text-sm text-slate-500 underline hover:text-slate-700"
           >
             Cerrar Sesión
           </button>
@@ -578,448 +981,1148 @@ export default function AdminRoute() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-surface)]">
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-gray-200">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-          <div>
-            <div className="text-sm font-semibold text-gray-900">
-              Admin: {profile?.store_name || "Mi Tienda"}
-            </div>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Sidebar (escritorio) */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+            <Store className="h-5 w-5" />
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setIsEditingProfile(true)}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-            >
-              ⚙️ Configurar
-            </button>
-            <button
-              onClick={handleLogout}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
-            >
-              Salir
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Profile Edit Modal */}
-      {isEditingProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-bold text-gray-900">Editar Tienda</h3>
-              <button
-                onClick={() => setIsEditingProfile(false)}
-                aria-label="Cerrar"
-                className="text-gray-400 hover:text-gray-600"
-              >
-                ✕
-              </button>
-            </div>
-            <form onSubmit={handleUpdateProfile} className="space-y-4">
-              <div>
-                <label className="text-xs font-bold uppercase text-gray-500">
-                  Nombre
-                </label>
-                <input
-                  name="storeName"
-                  defaultValue={profile.store_name}
-                  required
-                  className="block w-full border rounded-xl p-2.5 mt-1 text-gray-900"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase text-gray-500">
-                  Número de WhatsApp (solo dígitos locales, sin +57)
-                </label>
-                <input
-                  name="whatsapp"
-                  type="tel"
-                  defaultValue={profile.whatsapp || ""}
-                  className="block w-full border rounded-xl p-2.5 mt-1 text-gray-900"
-                  placeholder="300 123 4567"
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  Ejemplo: 3001234567. El código (+57) es automático.
-                </p>
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase text-gray-500">
-                  Moneda
-                </label>
-                <select
-                  name="currency"
-                  defaultValue={normalizeCurrency(profile.currency)}
-                  className="block w-full border rounded-xl p-2.5 mt-1 text-gray-900 bg-white"
-                >
-                  {SUPPORTED_CURRENCIES.map((currency) => (
-                    <option key={currency.code} value={currency.code}>
-                      {currency.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase text-gray-500">
-                  URL (Slug)
-                </label>
-                <div className="flex items-center border rounded-xl px-3 mt-1 bg-gray-50">
-                  <span className="text-gray-400 text-sm">/</span>
-                  <input
-                    name="slug"
-                    defaultValue={profile.slug}
-                    required
-                    minLength={3}
-                    maxLength={40}
-                    pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                    title="Solo minúsculas, números y guiones. No puede iniciar ni terminar con guion."
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    onInput={(e) => {
-                      e.currentTarget.value =
-                        e.currentTarget.value.toLowerCase();
-                    }}
-                    className="bg-transparent w-full p-2.5 outline-none text-gray-900"
-                  />
-                </div>
-                <p className="text-xs text-orange-600 mt-1">
-                  ⚠️ Cuidado: Si cambias esto, tu link anterior dejará de
-                  funcionar.
-                </p>
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditingProfile(false)}
-                  className="flex-1 bg-gray-100 text-gray-800 font-bold py-2.5 rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white font-bold py-2.5 rounded-xl hover:bg-blue-700"
-                >
-                  Guardar Cambios
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <main className="container mx-auto px-4 py-6 space-y-8">
-        {/* Share Section */}
-        {profile?.slug && (
-          <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white shadow-lg">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold">¡Tu catálogo está listo!</h2>
-                <p className="text-blue-100 text-sm mt-1">
-                  Comparte este enlace con tus clientes para recibir pedidos en
-                  WhatsApp.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 bg-white/10 rounded-xl p-2 pr-4 backdrop-blur-sm border border-white/20">
-                <span className="text-xs font-mono select-all px-2">
-                  {typeof window !== "undefined" ? window.location.origin : ""}/
-                  {profile.slug}
-                </span>
-                <a
-                  href={`/${profile.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="bg-green-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-green-600 transition shadow-sm"
-                >
-                  Ver Tienda
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Success Message */}
-        {showSuccess && (
-          <div className="rounded-xl bg-green-50 border border-green-200 p-4 flex items-center gap-3 text-green-800 animate-in fade-in slide-in-from-top-4">
-            <span className="text-xl">✅</span>
-            <p className="font-medium text-sm">
-              Producto guardado exitosamente
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">
+              CatalogoYa
+            </p>
+            <p className="truncate text-sm font-bold text-slate-900">
+              {profile.store_name || "Mi Tienda"}
             </p>
           </div>
-        )}
+        </div>
 
-        {/* Create Product Form */}
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 space-y-6 shadow-sm">
-          <div className="border-b border-gray-100 pb-4 flex justify-between items-center">
-            <div>
-              <h3 className="text-lg font-bold text-gray-900">
-                {editingId ? "Editar Producto" : "Nuevo Producto"}
-              </h3>
-              <p className="text-xs text-gray-500 mt-1">
-                {editingId
-                  ? "Edita la información y guarda cambios."
-                  : "Completa la información para agregar al catálogo."}
+        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Secciones del panel">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 ${
+                    isActive ? "text-emerald-600" : "text-slate-400"
+                  }`}
+                />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-1 border-t border-slate-100 p-3">
+          <a
+            href={`/${profile.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+            Ver mi tienda
+          </a>
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+          >
+            <LogOut className="h-4 w-4" />
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      <div className="lg:pl-64">
+        {/* Header con acciones rápidas */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white lg:hidden">
+                <Store className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  {profile.store_name || "Mi Tienda"}
+                </p>
+                <p className="truncate text-xs text-slate-500">/{profile.slug}</p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={`/${profile.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 sm:px-3 sm:text-sm"
+              >
+                <ExternalLink className="h-4 w-4" />
+                <span className="hidden sm:inline">Ver mi tienda</span>
+                <span className="sm:hidden">Tienda</span>
+              </a>
+              <button
+                onClick={copyStoreLink}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 sm:px-3 sm:text-sm"
+              >
+                {copied ? (
+                  <Check className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {copied ? "¡Copiado!" : "Copiar enlace"}
+                </span>
+                <span className="sm:hidden">
+                  {copied ? "¡Listo!" : "Copiar"}
+                </span>
+              </button>
+              <button
+                onClick={handleLogout}
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 py-6 pb-28 lg:pb-10">
+          {/* Success Message */}
+          {showSuccess && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800"
+            >
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <p className="text-sm font-medium">
+                Producto guardado exitosamente
               </p>
             </div>
-            {editingId && (
-              <button
-                onClick={handleCancelEdit}
-                className="text-sm text-red-500 underline"
-              >
-                Cancelar Edición
-              </button>
-            )}
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-                Nombre <span className="text-red-500">*</span>
-              </label>
-              <input
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                placeholder="Ej. Zapatos Deportivos"
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-                Precio <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                value={draft.price || ""}
-                onChange={(e) =>
-                  setDraft({ ...draft, price: Number(e.target.value) })
-                }
-                placeholder="0.00"
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-                Descripción
-              </label>
-              <textarea
-                value={draft.description || ""}
-                onChange={(e) =>
-                  setDraft({ ...draft, description: e.target.value })
-                }
-                placeholder="Detalles, tallas, materiales..."
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 outline-none min-h-24 transition-all"
-              />
-            </div>
-
-            {/* IMAGE UPLOAD SECTION */}
-            <div className="space-y-1.5 sm:col-span-2">
-              <div className="flex justify-between items-center">
-                <label className="block text-xs font-bold uppercase text-gray-500 mb-2 ml-1">
-                  Imágenes{" "}
-                  <span className="text-green-600 font-normal normal-case">
-                    ({imageItems.length}/{MAX_IMAGES})
-                  </span>
-                </label>
-                {imageItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearImages}
-                    disabled={isSubmitting}
-                    className="text-[10px] text-red-500 hover:text-red-700 underline mb-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Limpiar
-                  </button>
-                )}
+          {/* PRODUCTOS */}
+          {activeSection === "products" && (
+            <div className="space-y-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Productos</h2>
+                  <p className="text-sm text-slate-500">
+                    {products.length} de {MAX_PRODUCTS} productos en tu catálogo.
+                  </p>
+                </div>
+                <button
+                  onClick={openCreateProductModal}
+                  disabled={products.length >= MAX_PRODUCTS}
+                  title={
+                    products.length >= MAX_PRODUCTS
+                      ? `Máximo ${MAX_PRODUCTS} productos por tienda`
+                      : undefined
+                  }
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                >
+                  <Plus className="h-4 w-4" />
+                  Agregar producto
+                </button>
               </div>
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-3">
-                  {imageItems.map((image, idx) => (
-                    <div
-                      key={image.id}
-                      className="w-20 h-20 rounded-xl bg-gray-100 relative overflow-hidden border border-gray-200 shadow-sm group"
-                    >
-                      <img
-                        src={image.url}
-                        alt={`Imagen ${idx + 1}`}
-                        className="w-full h-full object-cover"
-                      />
-                      {idx === 0 && (
-                        <span className="absolute top-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
-                          Portada
-                        </span>
-                      )}
+
+              {/* Modal de producto (crear/editar) */}
+              {isProductModalOpen && (
+                <div
+                  className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4"
+                  role="presentation"
+                  onClick={closeProductModal}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="product-modal-title"
+                    className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                      <div>
+                        <h3
+                          id="product-modal-title"
+                          className="text-lg font-bold text-slate-900"
+                        >
+                          {editingId ? "Editar producto" : "Nuevo producto"}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {editingId
+                            ? "Edita la información y guarda los cambios."
+                            : "Completa la información para agregar al catálogo."}
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => removeImage(image.id)}
+                        onClick={closeProductModal}
                         disabled={isSubmitting}
-                        aria-label={`Quitar imagen ${idx + 1}`}
-                        className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity flex items-center justify-center text-white font-bold disabled:cursor-not-allowed"
+                        aria-label="Cerrar"
+                        className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
                       >
-                        ✕
+                        <X className="h-5 w-5" />
                       </button>
                     </div>
-                  ))}
-                  {imageItems.length < MAX_IMAGES && (
-                    <label
-                      className={`w-20 h-20 rounded-xl border-2 border-dashed border-gray-300 hover:border-green-500 hover:bg-green-50 flex flex-col items-center justify-center cursor-pointer transition-all group active:scale-95 ${
-                        isSubmitting ? "pointer-events-none opacity-50" : ""
-                      }`}
-                    >
-                      <span className="text-xl text-gray-400 group-hover:text-green-500 transition-colors">
-                        +
-                      </span>
-                      <span className="text-[9px] text-gray-400">Agregar</span>
-                      <input
-                        type="file"
-                        className="hidden"
-                        multiple
-                        accept="image/*"
-                        onChange={handleFileChange}
-                      />
+
+                    <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Nombre <span className="text-red-500">*</span>
                     </label>
+                    <input
+                      value={draft.name}
+                      onChange={(e) =>
+                        setDraft({ ...draft, name: e.target.value })
+                      }
+                      placeholder="Ej. Zapatos Deportivos"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Precio <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      value={draft.price || ""}
+                      onChange={(e) =>
+                        setDraft({ ...draft, price: Number(e.target.value) })
+                      }
+                      placeholder="0.00"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Descripción
+                    </label>
+                    <textarea
+                      value={draft.description || ""}
+                      onChange={(e) =>
+                        setDraft({ ...draft, description: e.target.value })
+                      }
+                      placeholder="Detalles, tallas, materiales..."
+                      className="min-h-24 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </div>
+
+                  {/* IMAGE UPLOAD SECTION */}
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <label className="mb-2 ml-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Imágenes{" "}
+                        <span className="font-normal normal-case text-emerald-600">
+                          ({imageItems.length}/{MAX_IMAGES})
+                        </span>
+                      </label>
+                      {imageItems.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearImages}
+                          disabled={isSubmitting}
+                          className="mb-2 text-[10px] text-red-500 underline hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Limpiar
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-3">
+                        {imageItems.map((image, idx) => (
+                          <div
+                            key={image.id}
+                            className="group relative h-20 w-20 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm"
+                          >
+                            <img
+                              src={image.url}
+                              alt={`Imagen ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                            {idx === 0 && (
+                              <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                                Portada
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeImage(image.id)}
+                              disabled={isSubmitting}
+                              aria-label={`Quitar imagen ${idx + 1}`}
+                              className="absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed"
+                            >
+                              <X className="h-5 w-5" />
+                            </button>
+                          </div>
+                        ))}
+                        {imageItems.length < MAX_IMAGES && (
+                          <label
+                            className={`group flex h-20 w-20 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 transition-all hover:border-emerald-400 hover:bg-emerald-50 active:scale-95 ${
+                              isSubmitting
+                                ? "pointer-events-none opacity-50"
+                                : ""
+                            }`}
+                          >
+                            <ImagePlus className="h-5 w-5 text-slate-400 transition-colors group-hover:text-emerald-500" />
+                            <span className="mt-0.5 text-[9px] text-slate-400">
+                              Agregar
+                            </span>
+                            <input
+                              type="file"
+                              className="hidden"
+                              multiple
+                              accept="image/*"
+                              onChange={handleFileChange}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        La primera imagen será la portada. Máximo {MAX_IMAGES}{" "}
+                        imágenes de 5 MB cada una.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                    </div>
+
+                    <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+                      <button
+                        type="button"
+                        onClick={closeProductModal}
+                        disabled={isSubmitting}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addProduct()}
+                        disabled={isSubmitting || isUploading}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 sm:w-auto"
+                      >
+                        {isUploading
+                          ? "Subiendo fotos..."
+                          : isSubmitting
+                            ? "Guardando..."
+                            : editingId
+                              ? "Guardar Cambios"
+                              : "Agregar Producto"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Product List */}
+              <section aria-label="Lista de productos">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {products.map((p) => (
+                    <article
+                      key={p.id}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
+                    >
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.name}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400">
+                            <Package className="h-6 w-6" />
+                            <span className="text-xs">Sin foto</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col gap-3 p-4">
+                        <div className="flex-1">
+                          <h4 className="line-clamp-1 font-bold text-slate-900">
+                            {p.name}
+                          </h4>
+                          <p className="text-sm font-semibold text-emerald-600">
+                            {formatMoney(
+                              p.price,
+                              profile.currency || DEFAULT_CURRENCY,
+                            )}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                            {p.description || "Sin descripción"}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                          <a
+                            href={`/${profile.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`Ver ${p.name} en la tienda`}
+                            className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Ver producto
+                          </a>
+                          <button
+                            onClick={() => openEditProductModal(p)}
+                            aria-label={`Editar ${p.name}`}
+                            title="Editar"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                          <button
+                            onClick={() => deleteProduct(p.id)}
+                            aria-label={`Eliminar ${p.name}`}
+                            title="Eliminar"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+
+                  {products.length === 0 && (
+                    <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                        <Package className="h-6 w-6" />
+                      </div>
+                      <h3 className="mt-4 text-base font-bold text-slate-900">
+                        Aún no tienes productos
+                      </h3>
+                      <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                        Agrega tu primer producto para empezar a vender por
+                        WhatsApp.
+                      </p>
+                      <button
+                        onClick={openCreateProductModal}
+                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Agregar producto
+                      </button>
+                    </div>
                   )}
                 </div>
-                <p className="text-[11px] text-gray-500">
-                  La primera imagen será la portada. Máximo {MAX_IMAGES}{" "}
-                  imágenes de 5 MB cada una.
+              </section>
+            </div>
+          )}
+
+          {/* COMPARTIR */}
+          {activeSection === "share" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Compartir</h2>
+                <p className="text-sm text-slate-500">
+                  Lleva tu catálogo a más clientes.
                 </p>
+              </div>
+
+              {profile.slug ? (
+                <>
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                        <Link2 className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900">
+                          Enlace de tu tienda
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Este es el enlace que verán tus clientes.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                        <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
+                        <span className="select-all truncate font-mono text-sm text-slate-700">
+                          {storeUrl || `/${profile.slug}`}
+                        </span>
+                      </div>
+                      <button
+                        onClick={copyStoreLink}
+                        className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+                          copied
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {copied ? (
+                          <Check className="h-4 w-4" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                        {copied ? "¡Copiado!" : "Copiar enlace"}
+                      </button>
+                    </div>
+
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                      <button
+                        onClick={shareCatalogOnWhatsApp}
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99]"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Compartir catálogo por WhatsApp
+                      </button>
+                      <a
+                        href={`/${profile.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Ver mi tienda
+                      </a>
+                    </div>
+                  </section>
+
+                  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-5 sm:p-6">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <Images className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-bold text-slate-900">
+                                Compartir como estado
+                              </h3>
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                Nuevo
+                              </span>
+                            </div>
+                            <p className="mt-1 max-w-xl text-sm text-slate-500">
+                              Elige hasta {MAX_STATE_IMAGE_PRODUCTS} productos y
+                              crea una imagen vertical lista para tu estado de
+                              WhatsApp.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                          <Smartphone className="h-3.5 w-3.5" />
+                          1080 × 1920 px
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-5 sm:p-6">
+                      {products.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-6 text-center">
+                          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-emerald-600 shadow-sm">
+                            <Package className="h-6 w-6" />
+                          </div>
+                          <h4 className="mt-4 text-base font-bold text-slate-900">
+                            Aún no tienes productos para promocionar
+                          </h4>
+                          <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+                            Agrega tu primer producto y vuelve aquí para crear
+                            una imagen de estado.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setActiveSection("products")}
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Agregar producto
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-5">
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-sm font-bold text-slate-900">
+                                1. Elige los productos
+                              </p>
+                              <div className="flex items-center gap-3">
+                                {selectedStateProductIds.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={clearStateSelection}
+                                    disabled={isGeneratingState}
+                                    className="text-xs font-semibold text-slate-500 transition hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Limpiar
+                                  </button>
+                                )}
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                                    selectedStateProductIds.length > 0
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-slate-100 text-slate-500"
+                                  }`}
+                                >
+                                  {selectedStateProductIds.length}/
+                                  {MAX_STATE_IMAGE_PRODUCTS}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                              {products.map((product) => {
+                                const isSelected =
+                                  selectedStateProductIds.includes(product.id);
+                                const isDisabled =
+                                  !isSelected &&
+                                  selectedStateProductIds.length >=
+                                    MAX_STATE_IMAGE_PRODUCTS;
+
+                                return (
+                                  <button
+                                    key={product.id}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    disabled={isDisabled || isGeneratingState}
+                                    onClick={() =>
+                                      toggleStateProduct(product.id)
+                                    }
+                                    title={
+                                      isGeneratingState
+                                        ? "Generando imagen..."
+                                        : isDisabled
+                                          ? `Máximo ${MAX_STATE_IMAGE_PRODUCTS} productos por imagen`
+                                          : undefined
+                                    }
+                                    className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                                      isSelected
+                                        ? "border-emerald-300 bg-emerald-50/70 ring-2 ring-emerald-100"
+                                        : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/40"
+                                    } disabled:cursor-not-allowed disabled:opacity-45`}
+                                  >
+                                    <div className="relative shrink-0">
+                                      <div className="h-12 w-12 overflow-hidden rounded-lg bg-slate-100">
+                                        {product.imageUrl ? (
+                                          <img
+                                            src={product.imageUrl}
+                                            alt=""
+                                            loading="lazy"
+                                            className="h-full w-full object-cover"
+                                          />
+                                        ) : (
+                                          <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                            <Package className="h-4 w-4" />
+                                          </div>
+                                        )}
+                                      </div>
+                                      {isSelected && (
+                                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white ring-2 ring-white">
+                                          <Check className="h-2.5 w-2.5" />
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-sm font-semibold text-slate-800">
+                                        {product.name}
+                                      </p>
+                                      <p className="text-xs font-medium text-emerald-600">
+                                        {formatMoney(
+                                          product.price,
+                                          profile.currency || DEFAULT_CURRENCY,
+                                        )}
+                                      </p>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="mt-2 text-xs text-slate-400">
+                              La imagen incluirá tus productos en el orden en
+                              que los selecciones.
+                            </p>
+                          </div>
+
+                          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs text-slate-500">
+                              2. Genera la imagen y compártela en tu estado.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleGenerateStateImage}
+                              disabled={
+                                selectedStateProducts.length === 0 ||
+                                isGeneratingState
+                              }
+                              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                            >
+                              {isGeneratingState ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-4 w-4" />
+                              )}
+                              {isGeneratingState
+                                ? "Generando imagen..."
+                                : statePreview
+                                  ? "Regenerar imagen"
+                                  : "Generar imagen para estado"}
+                            </button>
+                          </div>
+
+                          {stateFeedback && (
+                            <div
+                              role="status"
+                              aria-live="polite"
+                              className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm ${
+                                stateFeedback.type === "success"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-red-200 bg-red-50 text-red-700"
+                              }`}
+                            >
+                              {stateFeedback.type === "success" ? (
+                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                              ) : (
+                                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                              )}
+                              <p className="font-medium">
+                                {stateFeedback.message}
+                              </p>
+                            </div>
+                          )}
+
+                          {statePreview && (
+                            <div className="grid gap-5 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 sm:p-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+                              <div>
+                                <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-lg shadow-emerald-900/10">
+                                  <img
+                                    src={statePreview.url}
+                                    alt="Vista previa de la imagen para tu estado de WhatsApp"
+                                    width={STATE_IMAGE_WIDTH}
+                                    height={STATE_IMAGE_HEIGHT}
+                                    className="block h-auto w-full"
+                                  />
+                                </div>
+                                <p className="mt-2 text-center text-[11px] font-semibold text-slate-500">
+                                  PNG · 1080 × 1920 px
+                                </p>
+                              </div>
+
+                              <div className="flex min-w-0 flex-col">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <label
+                                    htmlFor="state-caption"
+                                    className="text-sm font-bold text-slate-900"
+                                  >
+                                    Texto de acompañamiento
+                                  </label>
+                                  <span className="text-[11px] font-medium text-slate-400">
+                                    Editable
+                                  </span>
+                                </div>
+
+                                <textarea
+                                  id="state-caption"
+                                  value={stateCaption}
+                                  onChange={(event) =>
+                                    setStateCaption(event.target.value)
+                                  }
+                                  rows={4}
+                                  className="mt-2 min-h-24 w-full flex-1 resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-700 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                                />
+                                <p className="mt-2 text-xs text-slate-500">
+                                  {canShareStateFiles
+                                    ? "Al compartir, abriremos el menú de tu teléfono y copiaremos el texto."
+                                    : "Descarga la imagen y copia el texto para publicarlo desde WhatsApp."}
+                                </p>
+
+                                <div className="mt-4 space-y-2">
+                                  <button
+                                    type="button"
+                                    onClick={handleShareStateImage}
+                                    disabled={isSharingState}
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {isSharingState ? (
+                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <Share2 className="h-4 w-4" />
+                                    )}
+                                    {isSharingState
+                                      ? "Preparando..."
+                                      : "Compartir en Estados"}
+                                  </button>
+
+                                  {!canShareStateFiles && (
+                                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                      <p className="flex items-start gap-2 font-medium">
+                                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                        Tu navegador no puede abrir el menú
+                                        nativo con la imagen. Usa los botones de
+                                        abajo para descargarla y copiar el texto.
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  <div className="flex flex-col gap-2 sm:flex-row">
+                                    <button
+                                      type="button"
+                                      onClick={handleDownloadStateImage}
+                                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                      <Download className="h-4 w-4" />
+                                      Descargar imagen
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={handleCopyStateCaption}
+                                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                                    >
+                                      {captionCopied ? (
+                                        <Check className="h-4 w-4 text-emerald-600" />
+                                      ) : (
+                                        <Copy className="h-4 w-4" />
+                                      )}
+                                      {captionCopied
+                                        ? "¡Texto copiado!"
+                                        : "Copiar texto"}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="mt-4">
+                                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                                    Cómo publicarlo
+                                  </p>
+                                  <ol className="mt-2 grid gap-2 sm:grid-cols-2">
+                                    <li className="flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-white/80 p-3">
+                                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+                                        1
+                                      </span>
+                                      <p className="text-xs leading-relaxed text-slate-600">
+                                        <span className="font-semibold text-slate-800">
+                                          {canShareStateFiles
+                                            ? "Elige WhatsApp → Mi estado"
+                                            : "Abre WhatsApp → Mi estado"}
+                                        </span>
+                                      </p>
+                                    </li>
+                                    <li className="flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-white/80 p-3">
+                                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+                                        2
+                                      </span>
+                                      <p className="text-xs leading-relaxed text-slate-600">
+                                        <span className="font-semibold text-slate-800">
+                                          Pega el texto
+                                        </span>{" "}
+                                        y publica.
+                                      </p>
+                                    </li>
+                                  </ol>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                        <MessageCircle className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900">
+                          Consejos para tu estado
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Saca más provecho a la imagen que acabas de crear.
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="mt-4 grid gap-2 text-sm text-slate-500 sm:grid-cols-2">
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        La imagen ya incluye nombre, precio, tienda y enlace.
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        Publícala en horarios de mayor visibilidad.
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        Responde rápido los mensajes para cerrar la venta.
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        Usa máximo cuatro productos para mantenerla clara.
+                      </li>
+                    </ul>
+                  </section>
+                </>
+              ) : (
+                <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                    <TriangleAlert className="h-6 w-6" />
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold text-slate-900">
+                    Falta configurar tu URL
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Define la URL de tu tienda para poder compartirla.
+                  </p>
+                  <button
+                    onClick={() => setActiveSection("settings")}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Ir a Configuración
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CONFIGURACIÓN */}
+          {activeSection === "settings" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Configuración
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Administra los datos de tu tienda.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-100 p-5 sm:p-6">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                      <Store className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Datos de la tienda
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Estos datos se muestran en tu catálogo público.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <form
+                  onSubmit={handleUpdateProfile}
+                  className="space-y-5 p-5 sm:p-6"
+                >
+                  {profileFeedback && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm ${
+                        profileFeedback.type === "success"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : "border-red-200 bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {profileFeedback.type === "success" ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                      )}
+                      <p className="font-medium">{profileFeedback.message}</p>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="store-name"
+                        className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                      >
+                        Nombre de la tienda
+                      </label>
+                      <input
+                        id="store-name"
+                        name="storeName"
+                        defaultValue={profile.store_name ?? ""}
+                        required
+                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="store-currency"
+                        className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                      >
+                        Moneda
+                      </label>
+                      <select
+                        id="store-currency"
+                        name="currency"
+                        defaultValue={normalizeCurrency(profile.currency)}
+                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                      >
+                        {SUPPORTED_CURRENCIES.map((currency) => (
+                          <option key={currency.code} value={currency.code}>
+                            {currency.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="store-whatsapp"
+                        className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                      >
+                        WhatsApp de contacto
+                      </label>
+                      <input
+                        id="store-whatsapp"
+                        name="whatsapp"
+                        type="tel"
+                        defaultValue={profile.whatsapp || ""}
+                        className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                        placeholder="300 123 4567"
+                      />
+                      <p className="mt-1 text-xs text-slate-400">
+                        Solo dígitos locales, sin +57. Ejemplo: 3001234567.
+                      </p>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="store-slug"
+                        className="text-xs font-semibold uppercase tracking-wide text-slate-500"
+                      >
+                        Enlace de la tienda
+                      </label>
+                      <div className="mt-1.5 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 transition-all focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-100">
+                        <span className="text-sm text-slate-400">/</span>
+                        <input
+                          id="store-slug"
+                          name="slug"
+                          defaultValue={profile.slug}
+                          required
+                          minLength={3}
+                          maxLength={40}
+                          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                          title="Solo minúsculas, números y guiones. No puede iniciar ni terminar con guion."
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          onInput={(e) => {
+                            e.currentTarget.value =
+                              e.currentTarget.value.toLowerCase();
+                            setSlugPreview(e.currentTarget.value);
+                          }}
+                          className="w-full bg-transparent p-2.5 text-sm text-slate-900 outline-none"
+                        />
+                      </div>
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+                        <Link2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">
+                          {storeOrigin || "https://tu-dominio.com"}/
+                          {slugPreview || "tu-tienda"}
+                        </span>
+                      </p>
+                      <p className="mt-1 flex items-start gap-1.5 text-xs text-amber-600">
+                        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        Cuidado: si cambias esto, tu link anterior dejará de
+                        funcionar.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <a
+                      href={`/${profile.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Ver mi tienda
+                    </a>
+                    <button
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isSavingProfile ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Check className="h-4 w-4" />
+                      )}
+                      {isSavingProfile ? "Guardando..." : "Guardar cambios"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h3 className="text-base font-bold text-slate-900">Sesión</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Cierra sesión en este dispositivo.
+                </p>
+                <button
+                  onClick={handleLogout}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-100"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Cerrar sesión
+                </button>
               </div>
             </div>
-          </div>
+          )}
+        </main>
+      </div>
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() => addProduct()}
-              disabled={isSubmitting || isUploading}
-              className="rounded-xl px-8 py-3 text-sm font-bold bg-gray-900 text-white hover:bg-gray-800 transition active:scale-95 disabled:opacity-50 shadow-lg shadow-gray-200 flex items-center gap-2"
-            >
-              {isUploading
-                ? "Subiendo fotos..."
-                : isSubmitting
-                  ? "Guardando..."
-                  : editingId
-                    ? "Guardar Cambios"
-                    : "Guardar Producto"}
-            </button>
-          </div>
-        </section>
-
-        {/* Product List */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-gray-900">
-              Mis Productos ({products.length}/{MAX_PRODUCTS})
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            {products.map((p) => (
-              <div
-                key={p.id}
-                className="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm hover:shadow-md transition"
+      {/* Bottom nav (móvil) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden"
+        aria-label="Navegación del panel"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 px-2 py-2.5 text-[11px] font-semibold transition ${
+                  isActive
+                    ? "text-emerald-600"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
               >
-                <div className="flex items-start gap-4">
-                  {/* Image Preview */}
-                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-gray-100 border border-gray-200">
-                    {p.imageUrl ? (
-                      <img
-                        src={p.imageUrl}
-                        alt={p.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-gray-400 text-xs">
-                        Sin foto
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex-1 space-y-3">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="font-bold text-gray-900">{p.name}</h4>
-                        <p className="text-sm font-medium text-blue-600">
-                          {formatMoney(p.price, profile.currency || DEFAULT_CURRENCY)}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                          {p.description}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEdit(p)}
-                          aria-label={`Editar ${p.name}`}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                          title="Editar"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => deleteProduct(p.id)}
-                          aria-label={`Eliminar ${p.name}`}
-                          className="text-red-500 p-2 hover:bg-red-50 rounded-lg transition"
-                          title="Eliminar"
-                        >
-                          {/* Trash Icon */}
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M3 6h18" />
-                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {products.length === 0 && (
-              <div className="space-y-4">
-                <p className="text-center text-sm text-gray-500 mb-4">
-                  Así se verán tus productos cuando los crees:
-                </p>
-                <div className="opacity-60 pointer-events-none group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-                  <div className="flex items-start gap-4">
-                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-gray-200 flex items-center justify-center">
-                      <span className="text-xs text-gray-500">Foto</span>
-                    </div>
-                    <div className="flex-1 space-y-3">
-                      <div className="flex justify-between items-start">
-                        <div className="font-semibold text-gray-900 w-3/4 h-6 bg-gray-100 rounded"></div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <div className="h-3 w-12 bg-gray-100 mb-1 rounded"></div>
-                          <div className="h-8 w-full bg-gray-50 rounded border border-transparent"></div>
-                        </div>
-                        <div>
-                          <div className="h-3 w-12 bg-gray-100 mb-1 rounded"></div>
-                          <div className="h-8 w-full bg-gray-50 rounded border border-transparent"></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </main>
+                <Icon className="h-5 w-5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

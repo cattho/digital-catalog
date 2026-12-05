@@ -25,10 +25,10 @@ export function Toast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-6 sm:top-10 left-1/2 -translate-x-1/2 z-[9999] w-[90%] sm:w-auto min-w-[300px] pointer-events-none"
+      className="pointer-events-none fixed left-1/2 top-20 z-[9999] w-[90%] -translate-x-1/2 sm:top-24 sm:w-auto sm:min-w-[300px]"
     >
-      <div className="bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center justify-center gap-3 border border-gray-700">
-        <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0" />
+      <div className="store-fade-enter flex items-center justify-center gap-3 rounded-2xl border border-white/10 bg-[var(--store-ink)] px-5 py-3.5 text-[var(--store-bg)] shadow-2xl shadow-[#07120e]/30">
+        <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--store-lime)]" />
         <span className="text-sm font-medium">{message}</span>
       </div>
     </div>

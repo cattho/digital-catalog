@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import type { Product } from "~/types/catalog";
 import { formatMoney } from "~/lib/money";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ProductImage } from "~/components/ProductImage";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ShoppingBag,
+  X,
+} from "lucide-react";
 
 export function ProductModal({
   product,
@@ -46,140 +52,144 @@ export function ProductModal({
 
   if (!isOpen || !product) return null;
 
+  const images =
+    product.images && product.images.length > 0
+      ? product.images
+      : product.imageUrl
+        ? [product.imageUrl]
+        : [];
+  const safeImageIndex = Math.min(
+    currentImageIndex,
+    Math.max(images.length - 1, 0),
+  );
+  const currentImage = images[safeImageIndex];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm transition-opacity">
-      <div 
-        className="absolute inset-0" 
-        onClick={onClose} 
-        aria-label="Cerrar modal"
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+      <button
+        type="button"
+        className="store-fade-enter absolute inset-0 bg-[#07120e]/55 backdrop-blur-sm"
+        onClick={onClose}
+        aria-label="Cerrar detalle del producto"
       />
-      
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-modal-title"
-        className="relative w-full max-w-2xl max-h-[90vh] sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="store-sheet-enter relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-[var(--store-surface)] shadow-2xl shadow-[#07120e]/40 sm:max-h-[88vh] sm:max-w-4xl sm:flex-row sm:rounded-[2rem]"
       >
         <button
+          type="button"
           onClick={onClose}
           aria-label="Cerrar"
           autoFocus
-          className="absolute top-4 right-4 z-10 w-8 h-8 flex items-center justify-center bg-white/80 backdrop-blur-md text-gray-700 hover:bg-gray-100 rounded-full transition shadow-sm"
+          className="absolute right-4 top-4 z-30 grid h-10 w-10 place-items-center rounded-full bg-[var(--store-bg)]/90 text-[var(--store-ink)] shadow-sm backdrop-blur transition hover:bg-[var(--store-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--store-ink)]"
         >
-          ✕
+          <X className="h-5 w-5" />
         </button>
 
-        {/* Contenedor escrolleable interno */}
-        <div className="flex-1 overflow-y-auto w-full flex flex-col">
-          {product.images && product.images.length > 0 ? (
-            <div className="w-full bg-gray-50 border-b border-gray-100 p-8 flex shrink-0 items-center justify-center relative group h-[35vh] sm:h-[40vh]">
-              <img
-                src={product.images[currentImageIndex]}
-                alt={`${product.name} - Imagen ${currentImageIndex + 1}`}
-                className="max-h-full w-auto object-contain drop-shadow-sm transition-opacity duration-300"
-              />
-              
-              {/* Controles del Carrusel (solo si hay más de 1 imagen) */}
-              {product.images.length > 1 && (
-                <>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentImageIndex((prev) => 
-                        prev === 0 ? product.images!.length - 1 : prev - 1
-                      );
-                    }}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95"
-                    aria-label="Imagen anterior"
-                  >
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCurrentImageIndex((prev) => 
-                        prev === product.images!.length - 1 ? 0 : prev + 1
-                      );
-                    }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 hover:bg-white backdrop-blur-sm rounded-full shadow border border-gray-100 flex items-center justify-center text-gray-700 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all active:scale-95"
-                    aria-label="Siguiente imagen"
-                  >
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
+        <div className="relative aspect-[4/3] max-h-[42dvh] w-full shrink-0 overflow-hidden bg-[var(--store-placeholder)] sm:aspect-auto sm:max-h-none sm:min-h-[480px] sm:w-[52%]">
+          <div
+            aria-hidden="true"
+            className="absolute left-1/2 top-1/2 h-2/3 w-2/3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--store-surface)]/60 blur-2xl"
+          />
+          <ProductImage
+            src={currentImage}
+            name={product.name}
+            className="absolute inset-0 h-full w-full object-contain p-6 sm:p-10"
+            loading="eager"
+          />
 
-                  {product.images.length > 1 && (
-                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 bg-black/10 backdrop-blur-md px-3 py-1.5 rounded-full z-10">
-                      {product.images.map((_, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => setCurrentImageIndex(idx)}
-                          className={`w-2 h-2 rounded-full transition-all ${
-                            idx === currentImageIndex 
-                              ? "bg-gray-800 scale-125" 
-                              : "bg-gray-400 hover:bg-gray-600"
-                          }`}
-                          aria-label={`Ir a imagen ${idx + 1}`}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          ) : product.imageUrl ? (
-            <div className="w-full bg-gray-50 border-b border-gray-100 p-8 flex shrink-0 items-center justify-center h-[35vh] sm:h-[40vh]">
-              <img
-                src={product.imageUrl}
-                alt={product.name}
-                className="max-h-full w-auto object-contain drop-shadow-sm"
-              />
-            </div>
-          ) : (
-             <div className="w-full bg-gray-50 border-b border-gray-100 flex shrink-0 items-center justify-center h-[35vh] sm:h-[40vh]">
-               <div className="text-gray-400">Sin imagen</div>
-             </div>
-          )}
-          
-          <div className="p-6 sm:p-8 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <h2
-                id="product-modal-title"
-                className="text-2xl font-bold text-gray-900 leading-tight"
+          {images.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentImageIndex((prev) =>
+                    prev === 0 ? images.length - 1 : prev - 1,
+                  )
+                }
+                className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[var(--store-surface)]/90 text-[var(--store-ink)] shadow-sm backdrop-blur transition hover:bg-[var(--store-lime)] sm:left-4"
+                aria-label="Imagen anterior"
               >
-                {product.name}
-              </h2>
-              <div className="text-2xl font-extrabold text-green-600 whitespace-nowrap">
-                {formatMoney(product.price, currency)}
-              </div>
-            </div>
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentImageIndex((prev) =>
+                    prev === images.length - 1 ? 0 : prev + 1,
+                  )
+                }
+                className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[var(--store-surface)]/90 text-[var(--store-ink)] shadow-sm backdrop-blur transition hover:bg-[var(--store-lime)] sm:right-4"
+                aria-label="Siguiente imagen"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
 
-            {product.description ? (
-              <div className="prose prose-sm sm:prose-base text-gray-600">
-                <p className="whitespace-pre-line leading-relaxed text-sm">
-                  {product.description}
-                </p>
+              <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-full bg-[var(--store-ink)]/20 px-3 py-1.5 backdrop-blur-md">
+                {images.map((_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => setCurrentImageIndex(index)}
+                    className={`h-2 w-2 rounded-full transition-all ${
+                      index === safeImageIndex
+                        ? "scale-125 bg-[var(--store-ink)]"
+                        : "bg-[var(--store-ink)]/35 hover:bg-[var(--store-ink)]/60"
+                    }`}
+                    aria-label={`Ir a la imagen ${index + 1}`}
+                  />
+                ))}
               </div>
-            ) : null}
-          </div>
+            </>
+          ) : null}
         </div>
 
-        {/* Footer fijo del modal */}
-        <div className="p-4 sm:p-5 bg-white border-t border-gray-100 flex shrink-0 flex-col-reverse sm:flex-row justify-end gap-3 w-full">
-          <button
-            onClick={onClose}
-            className="w-full sm:w-auto px-6 py-2.5 font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 active:scale-[0.98] transition-all"
-          >
-            Seguir viendo
-          </button>
-          <button
-            onClick={() => {
-              onAdd(product);
-              onClose();
-            }}
-            className="w-full sm:w-auto px-6 py-2.5 font-semibold text-white bg-green-600 rounded-xl hover:bg-green-700 active:scale-[0.98] transition-all shadow-md shadow-green-200"
-          >
-            Agregar al carrito
-          </button>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="overflow-y-auto px-6 pb-6 pt-7 sm:px-9 sm:pb-8 sm:pt-10">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--store-muted)]">
+              Detalle de la pieza
+            </p>
+            <h2
+              id="product-modal-title"
+              className="mt-3 text-2xl font-black leading-tight tracking-tight text-[var(--store-ink)] sm:text-3xl"
+            >
+              {product.name}
+            </h2>
+            <p className="mt-3 text-xl font-bold text-[var(--store-accent)] sm:text-2xl">
+              {formatMoney(product.price, currency)}
+            </p>
+
+            {product.description ? (
+              <p className="mt-6 whitespace-pre-line text-sm leading-relaxed text-[var(--store-muted)]">
+                {product.description}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="border-t border-[var(--store-line)] p-4 sm:p-6">
+            <button
+              type="button"
+              onClick={() => {
+                onAdd(product);
+                onClose();
+              }}
+              className="flex w-full items-center justify-between gap-3 rounded-full bg-[var(--store-ink)] px-5 py-3.5 text-sm font-semibold text-[var(--store-bg)] transition hover:bg-[var(--store-accent)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--store-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--store-surface)]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4" />
+                Agregar al carrito
+              </span>
+              <span className="text-[var(--store-lime)]">
+                {formatMoney(product.price, currency)}
+              </span>
+            </button>
+            <p className="mt-2 text-center text-[10px] font-medium text-[var(--store-muted)]">
+              El pedido se coordina por WhatsApp.
+            </p>
+          </div>
         </div>
       </div>
     </div>

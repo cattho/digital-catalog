@@ -272,26 +272,22 @@ export default function Landing() {
                     {
                       name: "Combo personal",
                       price: "$22.500",
-                      image:
-                        "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=500&q=80",
+                      image: "/images/landing/combo-personal.jpg",
                     },
                     {
                       name: "Hamburguesa clásica",
                       price: "$24.000",
-                      image:
-                        "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=500&q=80",
+                      image: "/images/landing/hamburguesa-clasica.jpg",
                     },
                     {
                       name: "Papas rústicas",
                       price: "$12.000",
-                      image:
-                        "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=500&q=80",
+                      image: "/images/landing/papas-rusticas.jpg",
                     },
                     {
                       name: "Limonada natural",
                       price: "$8.000",
-                      image:
-                        "https://images.unsplash.com/photo-1621263764928-df1444c5e859?auto=format&fit=crop&w=500&q=80",
+                      image: "/images/landing/limonada-natural.jpg",
                     },
                   ].map((product) => (
                     <div

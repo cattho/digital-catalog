@@ -6,13 +6,13 @@ La confirmación de correo necesita configuración en Supabase; **no se puede ca
 
 En Supabase Dashboard ve a **Authentication → URL Configuration**.
 
-- **Site URL:** `https://digital-catalog-one.vercel.app`
+- **Site URL:** `https://tu-dominio.com`
 - **Additional Redirect URLs:**
-  - `https://digital-catalog-one.vercel.app/auth/callback`
+  - `https://tu-dominio.com/auth/callback`
+  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
   - `http://localhost:5173/auth/callback`
-  - `http://localhost:3000/auth/callback` (solo si pruebas `pnpm start`)
 
-Si cambia el dominio de Vercel o conectas un dominio propio, actualiza ambas listas. Para usuarios reales conviene que el **Site URL sea siempre el dominio público de producción**.
+Si cambias de dominio, de subdominio de Workers o conectas un dominio propio, actualiza ambas listas. Para usuarios reales conviene que el **Site URL sea siempre el dominio público de producción**.
 
 > **Por qué aparecía `localhost:3000`:** Supabase usa el Site URL cuando no reconoce el `emailRedirectTo`. El origen del registro debe estar permitido en Redirect URLs para que el correo vuelva al mismo entorno.
 
@@ -44,9 +44,9 @@ No es necesario tener dominio propio para que funcione el registro, pero sí mej
 
 ## 4. Prueba completa
 
-1. Crea una cuenta nueva en `https://digital-catalog-one.vercel.app/login` con un correo que no esté registrado.
+1. Crea una cuenta nueva en `https://tu-dominio.com/login` con un correo que no esté registrado.
 2. Debe llegar un correo con el asunto de CatalogoYa y el botón **Confirmar mi correo**.
-3. Al hacer clic debe abrir `https://digital-catalog-one.vercel.app/auth/callback?...` y terminar en `/admin`.
+3. Al hacer clic debe abrir `https://tu-dominio.com/auth/callback?...` y terminar en `/admin`.
 4. Desde localhost, con `pnpm dev` en el puerto 5173, el enlace debe volver a `http://localhost:5173/auth/callback?...`.
 5. Prueba también abrir el enlace en otro dispositivo: el flujo `token_hash` no depende de la sesión del navegador del registro.
 
@@ -56,7 +56,7 @@ Los correos que ya fueron enviados conservan el enlace antiguo. Después de camb
 
 | Síntoma | Causa probable | Qué revisar |
 | --- | --- | --- |
-| El correo manda a `localhost:3000` | Site URL antiguo o redirect no permitido | Site URL y Additional Redirect URLs |
+| El correo manda a un dominio antiguo | Site URL antiguo o redirect no permitido | Site URL y Additional Redirect URLs |
 | “Token has expired or is invalid” | Enlace ya usado/expirado o consumido por un escáner de correo | Pedir un nuevo correo; revisar tracking/seguridad del proveedor |
 | Llega a spam | SMTP genérico o dominio sin autenticar | SMTP propio, SPF, DKIM y DMARC |
 | “Email not confirmed” al entrar | El usuario no abrió el enlace | Reenviar correo y confirmar primero |

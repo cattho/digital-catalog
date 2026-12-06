@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "digital-catalog",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-12-06",
+  "observability": {
+    "enabled": true
+  },
+  "upload_source_maps": true
+}

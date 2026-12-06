@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { applyNoStoreHeaders } from "~/lib/cache";
 import { createSupabaseServerClient } from "~/lib/supabase.server";
 import type { Route } from "./+types/auth.callback";
 
@@ -11,7 +12,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const authError = url.searchParams.get("error_description");
   const { supabase, headers } = createSupabaseServerClient(request);
 
-  headers.set("Cache-Control", "private, no-store");
+  applyNoStoreHeaders(headers);
+  // El enlace de Supabase trae el token en la URL. Evita que el navegador
+  // lo filtre como Referer al redirigir a /admin o /login.
+  headers.set("Referrer-Policy", "no-referrer");
 
   if (authError) {
     console.error("Supabase rechazó el enlace de confirmación:", authError);

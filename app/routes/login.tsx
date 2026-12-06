@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router";
+import { NO_STORE_HEADERS } from "~/lib/cache";
 import { supabase } from "~/lib/supabase";
 import type { Route } from "./+types/login";
 
 // 1. Meta datos para el título de la pestaña
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Iniciar Sesión - Catalogo Digital" }];
+}
+
+export function headers() {
+  return { ...NO_STORE_HEADERS };
 }
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

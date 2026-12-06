@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { data, redirect, useNavigate } from "react-router";
+import { applyNoStoreHeaders } from "~/lib/cache";
 import { supabase } from "~/lib/supabase";
 import { createSupabaseServerClient } from "~/lib/supabase.server";
 import type { Product } from "~/types/catalog";
@@ -49,7 +50,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { supabase, headers } = createSupabaseServerClient(request);
   const { data: authData, error } = await supabase.auth.getUser();
 
-  headers.set("Cache-Control", "private, no-store");
+  applyNoStoreHeaders(headers);
 
   if (error || !authData.user) {
     throw redirect("/login", { headers });
@@ -99,7 +100,11 @@ const NAV_ITEMS = [
 ] as const;
 
 function createImageId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return Math.random().toString(36).slice(2);
 }
 
 export default function AdminRoute() {
@@ -266,7 +271,7 @@ export default function AdminRoute() {
           .pop()
           ?.toLowerCase()
           .replace(/[^a-z0-9]/g, "") || "jpg";
-      const fileName = `${userId}/${Date.now()}-${createImageId()}.${fileExt}`;
+      const fileName = `${userId}/${createImageId()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from("products")
         .upload(fileName, file, {

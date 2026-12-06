@@ -9,6 +9,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey, {
   cookieOptions: {
+    // La sesión de Supabase debe ser legible por este cliente, por eso no se
+    // marca HttpOnly. Secure, SameSite y Path sí se fijan.
+    path: "/",
+    sameSite: "lax",
     secure:
       typeof window !== "undefined" && window.location.protocol === "https:",
   },

@@ -16,11 +16,12 @@ Catálogo digital para pequeños negocios: cada tienda tiene su propia URL públ
 - **TypeScript**
 - **Tailwind CSS 4**
 - **Supabase** (Auth, Postgres y Storage)
+- **Cloudflare Workers + Static Assets** (despliegue)
 - **pnpm 12** como gestor de paquetes
 
 ## Requisitos
 
-- Node.js 20 o superior
+- Node.js 22.12 o superior (lo exige Wrangler 4)
 - pnpm 12 (`npm install -g pnpm@12`)
 
 ## Instalación
@@ -29,34 +30,31 @@ Catálogo digital para pequeños negocios: cada tienda tiene su propia URL públ
 pnpm install
 ```
 
-> pnpm 12 bloquea los scripts de instalación por seguridad. El proyecto ya autoriza `esbuild` en `pnpm-workspace.yaml` mediante `allowBuilds`.
+> pnpm 12 bloquea los scripts de instalación por seguridad. El proyecto ya autoriza `esbuild` y `workerd` en `pnpm-workspace.yaml` mediante `allowBuilds`.
 
 ## Variables de entorno
 
-Copia `.env.example` a `.env` y completa los valores:
+Crea un archivo `.env` en la raíz con los valores de tu proyecto:
 
 ```bash
-cp .env.example .env
-```
-
-```env
+# .env
 VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
 VITE_SUPABASE_ANON_KEY=tu_anon_key
 ```
 
-Las variables `VITE_*` se incrustan en el bundle durante el build, por lo que también deben estar disponibles al compilar para producción.
+Las variables `VITE_*` se incrustan en el bundle durante el build, por lo que también deben estar disponibles al compilar para producción. En Cloudflare Workers Builds configúralas como **variables de build** (Settings → Build → Variables and secrets); el Worker no las lee en runtime.
 
 ### Configuración de Supabase Auth
 
 El registro usa confirmación por email y el callback acepta `code` (PKCE) o `token_hash`. En **Authentication → URL Configuration**:
 
-- **Site URL:** `https://digital-catalog-one.vercel.app` (o tu dominio público de producción).
+- **Site URL:** `https://tu-dominio.com` (o tu dominio público de producción).
 - **Additional Redirect URLs:**
-  - `https://digital-catalog-one.vercel.app/auth/callback`
+  - `https://tu-dominio.com/auth/callback`
+  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
   - `http://localhost:5173/auth/callback` (desarrollo con `pnpm dev`)
-  - `http://localhost:3000/auth/callback` (opcional, `pnpm start`)
 
-`emailRedirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL; por eso los enlaces podían terminar en `localhost:3000`.
+`emailRedirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL; por eso los enlaces podían terminar en un dominio antiguo.
 
 Personaliza la plantilla **Confirm signup** para que el correo diga CatalogoYa y use el flujo `token_hash`. La guía paso a paso, el HTML listo para pegar y las recomendaciones de SMTP están en [`docs/supabase-auth.md`](./docs/supabase-auth.md).
 
@@ -67,9 +65,11 @@ No se necesita una `service_role` key en la aplicación.
 | Comando | Descripción |
 | --- | --- |
 | `pnpm dev` | Servidor de desarrollo con HMR (`http://localhost:5173`) |
-| `pnpm build` | Build de producción |
-| `pnpm start` | Sirve el build de producción (`http://localhost:3000`) |
-| `pnpm typecheck` | Genera tipos de rutas y ejecuta TypeScript |
+| `pnpm build` | Build de producción para Cloudflare Workers |
+| `pnpm preview` | Build + preview local en el runtime de Workers (`http://localhost:4173`) |
+| `pnpm deploy` | Build + `wrangler deploy` |
+| `pnpm cf-typegen` | Genera `worker-configuration.d.ts` y los tipos de rutas |
+| `pnpm typecheck` | Genera tipos y ejecuta TypeScript |
 
 ## Estructura
 
@@ -80,8 +80,16 @@ app/
 ├── routes/            # landing, login, callback Auth, admin y tienda pública (:slug)
 ├── types/             # Tipos compartidos
 ├── app.css            # Tailwind y tokens de tema
+├── entry.server.tsx   # Cabeceras de seguridad, CSP con nonce y render SSR
 ├── root.tsx           # Layout raíz
 └── routes.ts          # Definición de rutas
+public/
+├── _headers           # Cabeceras y caché de los archivos estáticos
+├── fonts/             # Inter autoalojada
+└── images/            # Imágenes del landing autoalojadas
+workers/
+└── app.ts             # Entry point del Worker
+wrangler.jsonc         # Configuración de Cloudflare Workers
 ```
 
 ## Modelo de datos esperado en Supabase
@@ -96,16 +104,37 @@ Además se usa el bucket público `products` de Supabase Storage.
 
 > **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. Las políticas actuales ya fueron inspeccionadas; el endurecimiento de Storage y las pruebas cruzadas con dos usuarios siguen documentados en `bitacora.md`.
 
-## Deploy con Docker
+## Deploy en Cloudflare Workers
+
+El proyecto usa **Cloudflare Workers + Static Assets** mediante `@cloudflare/vite-plugin`. `pnpm build` genera el Worker en `build/server` y los estáticos en `build/client`; `wrangler.jsonc` define el Worker y el plugin conecta ambos en el build.
+
+### Primera vez
 
 ```bash
-docker build \
-  --build-arg VITE_SUPABASE_URL=https://tu-proyecto.supabase.co \
-  --build-arg VITE_SUPABASE_ANON_KEY=tu_anon_key \
-  -t catalogo .
-
-docker run -p 3000:3000 catalogo
+pnpm exec wrangler login
+pnpm deploy
 ```
+
+`pnpm deploy` ejecuta el build y publica el Worker. Wrangler imprime la URL `https://digital-catalog.<tu-subdominio>.workers.dev`.
+
+### Workers Builds (CI)
+
+Conecta el repositorio en **Workers & Pages → Create → Workers → Connect to Git** y usa:
+
+- **Build command:** `pnpm build`
+- **Deploy command:** `pnpm exec wrangler deploy`
+- **Variables de build:** `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`
+- **Entorno:** `NODE_VERSION=22.12.0` (o superior) si la imagen de build usa una versión anterior
+
+También puedes desplegar desde tu máquina con `pnpm deploy`; en ese caso las variables deben estar en `.env` al ejecutar el build.
+
+### Cabeceras, caché y dominio
+
+- Las respuestas SSR y `.data` reciben las cabeceras desde `app/entry.server.tsx`: CSP con nonce, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS y `Cache-Control: no-store`.
+- Los archivos estáticos usan `public/_headers`: seguridad para todo el sitio y caché larga para `/assets`, `/fonts` e `/images`.
+- Cloudflare termina TLS; la petición llega al Worker como HTTPS, así que HSTS y las cookies `Secure` se emiten en producción.
+- Para usar un dominio propio, añádelo en **Workers → Settings → Domains & Routes** y actualiza las URLs de Supabase.
+- `VITE_*` se incrusta en el bundle durante el build. No son secretos de runtime: el Worker no las lee con `env`. La `anon key` de Supabase es pública por diseño; la seguridad real depende de RLS.
 
 ## Estado del proyecto
 

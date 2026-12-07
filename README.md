@@ -51,8 +51,11 @@ El registro usa confirmación por email y el callback acepta `code` (PKCE) o `to
 - **Site URL:** `https://tu-dominio.com` (o tu dominio público de producción).
 - **Additional Redirect URLs:**
   - `https://tu-dominio.com/auth/callback`
+  - `https://tu-dominio.com/auth/callback?next=reset` (recuperación de contraseña)
   - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
-  - `http://localhost:5173/auth/callback` (desarrollo con `pnpm dev`)
+  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback?next=reset`
+  - `http://localhost:5173/auth/callback`
+  - `http://localhost:5173/auth/callback?next=reset` (desarrollo con `pnpm dev`)
 
 `emailRedirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL; por eso los enlaces podían terminar en un dominio antiguo.
 
@@ -85,7 +88,7 @@ app/
 └── routes.ts          # Definición de rutas
 public/
 ├── _headers           # Cabeceras y caché de los archivos estáticos
-├── fonts/             # Inter autoalojada
+├── fonts/             # Inter e Instrument Serif autoalojadas
 └── images/            # Imágenes del landing autoalojadas
 workers/
 └── app.ts             # Entry point del Worker

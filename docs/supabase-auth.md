@@ -9,8 +9,11 @@ En Supabase Dashboard ve a **Authentication → URL Configuration**.
 - **Site URL:** `https://tu-dominio.com`
 - **Additional Redirect URLs:**
   - `https://tu-dominio.com/auth/callback`
+  - `https://tu-dominio.com/auth/callback?next=reset` (recuperación de contraseña)
   - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
+  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback?next=reset`
   - `http://localhost:5173/auth/callback`
+  - `http://localhost:5173/auth/callback?next=reset`
 
 Si cambias de dominio, de subdominio de Workers o conectas un dominio propio, actualiza ambas listas. Para usuarios reales conviene que el **Site URL sea siempre el dominio público de producción**.
 
@@ -51,6 +54,15 @@ No es necesario tener dominio propio para que funcione el registro, pero sí mej
 5. Prueba también abrir el enlace en otro dispositivo: el flujo `token_hash` no depende de la sesión del navegador del registro.
 
 Los correos que ya fueron enviados conservan el enlace antiguo. Después de cambiar la configuración, pide uno nuevo con **Reenviar correo de confirmación** o crea una cuenta nueva.
+
+## 5. Recuperación de contraseña
+
+1. En `/login`, selecciona **¿Olvidaste tu contraseña?** y solicita el enlace.
+2. El correo debe volver a `/auth/callback?next=reset` en el mismo entorno donde hiciste la solicitud.
+3. Después de validar el código o token, el callback crea la sesión de recuperación y abre `/login?modo=nueva-clave`.
+4. Define una contraseña diferente, de al menos 6 caracteres. Al guardarla correctamente, la aplicación abre `/admin`.
+
+La plantilla **Reset Password** de Supabase puede conservar el enlace predeterminado `{{ .ConfirmationURL }}`. El parámetro `next=reset` no es un destino abierto: el callback solo reconoce ese valor y, en cualquier otro caso, mantiene la redirección habitual a `/admin`.
 
 ## Problemas frecuentes
 

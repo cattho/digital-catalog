@@ -1,5 +1,7 @@
+import { LoaderCircle } from "lucide-react";
 import { redirect } from "react-router";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { Brand } from "~/components/Brand";
 import { applyNoStoreHeaders } from "~/lib/cache";
 import { createSupabaseServerClient } from "~/lib/supabase.server";
 import type { Route } from "./+types/auth.callback";
@@ -10,6 +12,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
   const authError = url.searchParams.get("error_description");
+  const next = url.searchParams.get("next");
+  // Solo se permite el destino local usado por el flujo de recuperación.
+  const successRedirect = next === "reset" ? "/login?modo=nueva-clave" : "/admin";
   const { supabase, headers } = createSupabaseServerClient(request);
 
   applyNoStoreHeaders(headers);
@@ -26,7 +31,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      throw redirect("/admin", { headers });
+      throw redirect(successRedirect, { headers });
     }
 
     console.error("No se pudo confirmar la sesión PKCE:", error.message);
@@ -40,7 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
 
     if (!error) {
-      throw redirect("/admin", { headers });
+      throw redirect(successRedirect, { headers });
     }
 
     console.error("No se pudo verificar el token del correo:", error.message);
@@ -51,10 +56,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function AuthCallback() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--bg-dark)] px-6 text-center text-white">
-      <p role="status" className="text-sm text-white/70">
-        Confirmando tu cuenta…
-      </p>
+    <main className="callback-page">
+      <Brand />
+      <div className="callback-page__content" role="status" aria-live="polite">
+        <LoaderCircle className="auth-spinner" aria-hidden="true" />
+        <h1>Un momento.</h1>
+        <p>Estamos confirmando tu acceso y preparando tu catálogo.</p>
+      </div>
     </main>
   );
 }

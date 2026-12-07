@@ -10,3 +10,7 @@
 /.wrangler/
 .dev.vars*
 /worker-configuration.d.ts
+
+#bitacoras
+bitacora-historial.md
+bitacora.md

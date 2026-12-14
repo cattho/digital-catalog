@@ -138,7 +138,3 @@ También puedes desplegar desde tu máquina con `pnpm deploy`; en ese caso las v
 - Cloudflare termina TLS; la petición llega al Worker como HTTPS, así que HSTS y las cookies `Secure` se emiten en producción.
 - Para usar un dominio propio, añádelo en **Workers → Settings → Domains & Routes** y actualiza las URLs de Supabase.
 - `VITE_*` se incrusta en el bundle durante el build. No son secretos de runtime: el Worker no las lee con `env`. La `anon key` de Supabase es pública por diseño; la seguridad real depende de RLS.
-
-## Estado del proyecto
-
-El detalle de avances, hallazgos y próximos pasos se mantiene en [`bitacora.md`](./bitacora.md).

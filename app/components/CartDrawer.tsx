@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { CartItem, Product } from "~/types/catalog";
 import { formatMoney } from "~/lib/money";
+import { getProductImages } from "~/lib/product-images";
 import { ProductImage } from "~/components/ProductImage";
 import {
   ArrowUpRight,
@@ -148,11 +149,10 @@ export function CartDrawer({
                   >
                     <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-[var(--store-placeholder)]">
                       <ProductImage
-                        src={
-                          product.images?.[0] || product.imageUrl
-                        }
+                        src={getProductImages(product)[0]}
                         name={product.name}
                         className="h-full w-full object-contain p-1.5"
+                        fallbackTextClassName="text-xs"
                       />
                     </div>
 

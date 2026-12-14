@@ -83,6 +83,11 @@ function emptyProduct(): Product {
 const MAX_PRODUCTS = 15;
 const MAX_IMAGES = 5;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 type ImageItem = {
   id: string;
@@ -229,8 +234,8 @@ export default function AdminRoute() {
     const rejected: string[] = [];
 
     for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        rejected.push(`${file.name}: no es una imagen`);
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        rejected.push(`${file.name}: usa JPG, PNG o WebP`);
         continue;
       }
       if (file.size > MAX_IMAGE_SIZE_BYTES) {
@@ -1291,7 +1296,7 @@ export default function AdminRoute() {
                               type="file"
                               className="hidden"
                               multiple
-                              accept="image/*"
+                              accept="image/jpeg,image/png,image/webp"
                               onChange={handleFileChange}
                             />
                           </label>
@@ -1299,7 +1304,7 @@ export default function AdminRoute() {
                       </div>
                       <p className="text-[11px] text-slate-500">
                         La primera imagen será la portada. Máximo {MAX_IMAGES}{" "}
-                        imágenes de 5 MB cada una.
+                        imágenes JPG, PNG o WebP de 5 MB cada una.
                       </p>
                     </div>
                   </div>
@@ -1357,6 +1362,12 @@ export default function AdminRoute() {
                             <span className="text-xs">Sin foto</span>
                           </div>
                         )}
+                        {(p.images?.length ?? 0) > 1 ? (
+                          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+                            <Images className="h-3 w-3" />
+                            {p.images?.length}
+                          </span>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-1 flex-col gap-3 p-4">

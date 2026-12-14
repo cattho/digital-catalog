@@ -7,12 +7,14 @@ export function ProductImage({
   className = "",
   loading = "lazy",
   fetchPriority = "auto",
+  fallbackTextClassName = "text-3xl",
 }: {
   src?: string;
   name: string;
   className?: string;
   loading?: "lazy" | "eager";
   fetchPriority?: "high" | "low" | "auto";
+  fallbackTextClassName?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -27,7 +29,9 @@ export function ProductImage({
         aria-label={name}
         className={`flex items-center justify-center bg-[var(--store-placeholder)] ${className}`}
       >
-        <span className="text-3xl font-black tracking-tight text-[var(--store-ink)]/20">
+        <span
+          className={`${fallbackTextClassName} font-black tracking-tight text-[var(--store-ink)]/20`}
+        >
           {getStoreInitials(name)}
         </span>
       </div>

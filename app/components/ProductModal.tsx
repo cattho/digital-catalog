@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { TouchEvent } from "react";
 import type { Product } from "~/types/catalog";
 import { formatMoney } from "~/lib/money";
+import { getProductImages } from "~/lib/product-images";
 import { ProductImage } from "~/components/ProductImage";
 import {
   ChevronLeft,
@@ -23,20 +25,44 @@ export function ProductModal({
   onAdd: (product: Product) => void;
 }) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const touchStartX = useRef<number | null>(null);
+
+  const images = product ? getProductImages(product) : [];
+  const hasMultipleImages = images.length > 1;
 
   // Resetear el índice cuando cambia el producto
   useEffect(() => {
     setCurrentImageIndex(0);
   }, [product]);
 
-  // Manejar el cierre con la tecla Escape
+  // Cerrar con Escape y navegar el carrusel con flechas del teclado
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+
+      if (images.length < 2) return;
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCurrentImageIndex((prev) =>
+          prev === 0 ? images.length - 1 : prev - 1,
+        );
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCurrentImageIndex((prev) =>
+          prev === images.length - 1 ? 0 : prev + 1,
+        );
+      }
     };
-    if (isOpen) window.addEventListener("keydown", handleKeyDown);
+
+    window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, images.length]);
 
   // Bloquear el scroll del body cuando el modal está abierto
   useEffect(() => {
@@ -52,17 +78,44 @@ export function ProductModal({
 
   if (!isOpen || !product) return null;
 
-  const images =
-    product.images && product.images.length > 0
-      ? product.images
-      : product.imageUrl
-        ? [product.imageUrl]
-        : [];
   const safeImageIndex = Math.min(
     currentImageIndex,
     Math.max(images.length - 1, 0),
   );
   const currentImage = images[safeImageIndex];
+
+  const goToPrevious = () => {
+    if (!hasMultipleImages) return;
+    setCurrentImageIndex((prev) =>
+      prev === 0 ? images.length - 1 : prev - 1,
+    );
+  };
+
+  const goToNext = () => {
+    if (!hasMultipleImages) return;
+    setCurrentImageIndex((prev) =>
+      prev === images.length - 1 ? 0 : prev + 1,
+    );
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartX.current;
+    touchStartX.current = null;
+
+    if (start === null || !hasMultipleImages) return;
+
+    const end = event.changedTouches[0]?.clientX ?? start;
+    const delta = end - start;
+
+    if (Math.abs(delta) < 40) return;
+
+    if (delta > 0) goToPrevious();
+    else goToNext();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
@@ -89,7 +142,18 @@ export function ProductModal({
           <X className="h-5 w-5" />
         </button>
 
-        <div className="relative aspect-[4/3] max-h-[42dvh] w-full shrink-0 overflow-hidden bg-[var(--store-placeholder)] sm:aspect-auto sm:max-h-none sm:min-h-[480px] sm:w-[52%]">
+        <div
+          role="group"
+          className="relative aspect-[4/3] max-h-[42dvh] w-full shrink-0 touch-pan-y overflow-hidden bg-[var(--store-placeholder)] sm:aspect-auto sm:max-h-none sm:min-h-[480px] sm:w-[52%]"
+          aria-roledescription={hasMultipleImages ? "carrusel" : undefined}
+          aria-label={
+            hasMultipleImages
+              ? `Fotos de ${product.name}`
+              : undefined
+          }
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
           <div
             aria-hidden="true"
             className="absolute left-1/2 top-1/2 h-2/3 w-2/3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--store-surface)]/60 blur-2xl"
@@ -97,19 +161,22 @@ export function ProductModal({
           <ProductImage
             src={currentImage}
             name={product.name}
-            className="absolute inset-0 h-full w-full object-contain p-6 sm:p-10"
+            className="absolute inset-0 h-full w-full object-contain p-6 pb-20 sm:p-10 sm:pb-24"
             loading="eager"
           />
 
-          {images.length > 1 ? (
+          {hasMultipleImages ? (
             <>
+              <span
+                aria-live="polite"
+                className="absolute left-3 top-3 z-10 rounded-full bg-[var(--store-ink)]/75 px-2.5 py-1 text-[10px] font-bold tabular-nums tracking-[0.12em] text-[var(--store-bg)] backdrop-blur-sm sm:left-4 sm:top-4"
+              >
+                {safeImageIndex + 1} / {images.length}
+              </span>
+
               <button
                 type="button"
-                onClick={() =>
-                  setCurrentImageIndex((prev) =>
-                    prev === 0 ? images.length - 1 : prev - 1,
-                  )
-                }
+                onClick={goToPrevious}
                 className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[var(--store-surface)]/90 text-[var(--store-ink)] shadow-sm backdrop-blur transition hover:bg-[var(--store-lime)] sm:left-4"
                 aria-label="Imagen anterior"
               >
@@ -117,31 +184,44 @@ export function ProductModal({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setCurrentImageIndex((prev) =>
-                    prev === images.length - 1 ? 0 : prev + 1,
-                  )
-                }
+                onClick={goToNext}
                 className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-[var(--store-surface)]/90 text-[var(--store-ink)] shadow-sm backdrop-blur transition hover:bg-[var(--store-lime)] sm:right-4"
                 aria-label="Siguiente imagen"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
 
-              <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-full bg-[var(--store-ink)]/20 px-3 py-1.5 backdrop-blur-md">
-                {images.map((_, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => setCurrentImageIndex(index)}
-                    className={`h-2 w-2 rounded-full transition-all ${
-                      index === safeImageIndex
-                        ? "scale-125 bg-[var(--store-ink)]"
-                        : "bg-[var(--store-ink)]/35 hover:bg-[var(--store-ink)]/60"
-                    }`}
-                    aria-label={`Ir a la imagen ${index + 1}`}
-                  />
-                ))}
+              <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#07120e]/55 to-transparent px-3 pb-3 pt-10">
+                <div
+                  className="flex items-center justify-center gap-2"
+                  aria-label="Miniaturas de fotos"
+                >
+                  {images.map((image, index) => {
+                    const isActive = index === safeImageIndex;
+                    return (
+                      <button
+                        key={`${image}-${index}`}
+                        type="button"
+                        aria-current={isActive ? "true" : undefined}
+                        aria-label={`Ver imagen ${index + 1} de ${images.length}`}
+                        onClick={() => setCurrentImageIndex(index)}
+                        className={`relative h-11 w-11 overflow-hidden rounded-xl border-2 bg-[var(--store-placeholder)] shadow-sm transition ${
+                          isActive
+                            ? "border-[var(--store-lime)] opacity-100"
+                            : "border-white/60 opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        <ProductImage
+                          src={image}
+                          name={`${product.name} — foto ${index + 1}`}
+                          className="h-full w-full object-cover"
+                          loading="eager"
+                          fallbackTextClassName="text-[10px]"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </>
           ) : null}

@@ -1,6 +1,7 @@
-import { Plus } from "lucide-react";
+import { Images, Plus } from "lucide-react";
 import type { Product } from "~/types/catalog";
 import { formatMoney } from "~/lib/money";
+import { getProductImages } from "~/lib/product-images";
 import { ProductImage } from "~/components/ProductImage";
 
 export function ProductCard({
@@ -16,14 +17,18 @@ export function ProductCard({
   onAdd: (event: React.MouseEvent) => void;
   onClickProduct: () => void;
 }) {
-  const imageSrc = product.images?.[0] || product.imageUrl;
+  const images = getProductImages(product);
+  const imageSrc = images[0];
+  const imageCount = images.length;
 
   return (
     <article className="group relative min-w-0">
       <button
         type="button"
         onClick={onClickProduct}
-        aria-label={`Ver ${product.name}`}
+        aria-label={`Ver ${product.name}${
+          imageCount > 1 ? ` (${imageCount} fotos)` : ""
+        }`}
         className="absolute inset-0 z-0 rounded-[1.5rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--store-ink)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--store-bg)]"
       />
 
@@ -42,6 +47,16 @@ export function ProductCard({
           <span className="absolute left-3 top-3 rounded-full bg-[var(--store-bg)]/85 px-2 py-1 text-[9px] font-bold tracking-[0.16em] text-[var(--store-muted)] backdrop-blur-sm sm:left-4 sm:top-4">
             {String(index).padStart(2, "0")}
           </span>
+
+          {imageCount > 1 ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[var(--store-ink)]/80 px-2 py-1 text-[9px] font-bold tracking-[0.08em] text-[var(--store-bg)] backdrop-blur-sm sm:right-4 sm:top-4"
+            >
+              <Images className="h-3 w-3" />
+              {imageCount}
+            </span>
+          ) : null}
 
           <button
             type="button"

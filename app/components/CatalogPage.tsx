@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  Images,
   MessageCircle,
   PackageOpen,
   Shuffle,
@@ -23,6 +24,7 @@ import {
 } from "~/lib/cart.client";
 import { buildWhatsAppUrl, generateWhatsAppMessage } from "~/lib/whatsapp";
 import { formatMoney } from "~/lib/money";
+import { getProductImages } from "~/lib/product-images";
 import {
   DEFAULT_STORE_THEME,
   getStoreTitleTypography,
@@ -73,6 +75,9 @@ export function CatalogPage({
   const safeFeaturedIndex =
     products.length > 0 ? featuredIndex % products.length : 0;
   const featuredProduct = products[safeFeaturedIndex];
+  const featuredImages = featuredProduct
+    ? getProductImages(featuredProduct)
+    : [];
   const titleStyle = getStoreTitleTypography(storeName);
 
   const rotateFeatured = () => {
@@ -267,6 +272,11 @@ export function CatalogPage({
                   <button
                     type="button"
                     onClick={() => setSelectedProduct(featuredProduct)}
+                    aria-label={`Ver ${featuredProduct.name}${
+                      featuredImages.length > 1
+                        ? ` (${featuredImages.length} fotos)`
+                        : ""
+                    }`}
                     className="group relative block w-full overflow-hidden rounded-[2rem] bg-[var(--store-placeholder)] text-left shadow-[0_28px_80px_-36px_rgba(16,35,27,0.45)] ring-1 ring-[var(--store-line)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--store-ink)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--store-bg)]"
                   >
                     <div
@@ -278,15 +288,22 @@ export function CatalogPage({
                         className="absolute inset-x-8 bottom-8 top-8 rounded-full bg-[var(--store-surface)]/60 blur-2xl"
                       />
                       <ProductImage
-                        src={
-                          featuredProduct.images?.[0] ||
-                          featuredProduct.imageUrl
-                        }
+                        src={featuredImages[0]}
                         name={featuredProduct.name}
                         className="absolute inset-0 h-full w-full object-contain p-6 transition-transform duration-700 ease-out group-hover:scale-[1.03] sm:p-10"
                         loading="eager"
                         fetchPriority="high"
                       />
+
+                      {featuredImages.length > 1 ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-[var(--store-bg)]/90 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--store-ink)] shadow-sm backdrop-blur sm:left-5 sm:top-5"
+                        >
+                          <Images className="h-3.5 w-3.5" />
+                          {featuredImages.length} fotos
+                        </span>
+                      ) : null}
 
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#10231b]/95 via-[#10231b]/55 to-transparent p-5 pt-20 sm:p-7">
                         <div className="flex items-end justify-between gap-4">

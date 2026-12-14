@@ -1,4 +1,5 @@
 import { formatMoney } from "~/lib/money";
+import { getProductImages } from "~/lib/product-images";
 import type { Product } from "~/types/catalog";
 
 export const STATE_IMAGE_WIDTH = 1080;
@@ -59,9 +60,7 @@ export async function generateStateImage(
   ctx.textBaseline = "alphabetic";
 
   const images = await Promise.all(
-    products.map((product) =>
-      loadProductImage(product.imageUrl || product.images?.[0]),
-    ),
+    products.map((product) => loadProductImage(getProductImages(product)[0])),
   );
 
   const entries: CanvasProduct[] = products.map((product, index) => ({

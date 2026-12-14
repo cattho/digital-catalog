@@ -6,6 +6,7 @@ Catálogo digital para pequeños negocios: cada tienda tiene su propia URL públ
 
 - Catálogo público por tienda en `/:slug`.
 - Carrito de compras y checkout por WhatsApp.
+- Galería de hasta 5 fotos por producto, con portada, miniaturas y navegación táctil/teclado.
 - Panel de administración de productos y perfil de tienda.
 - Moneda configurable por tienda (COP por defecto; sin conversión automática de divisas).
 - Base preparada para internacionalización ES/EN en una fase posterior.
@@ -92,20 +93,26 @@ public/
 └── images/            # Imágenes del landing autoalojadas
 workers/
 └── app.ts             # Entry point del Worker
+supabase/
+├── schema.sql         # Esquema de referencia para un proyecto nuevo
+├── security-hardening.sql # RLS/Storage para el proyecto existente
+├── cleanup-legacy-policies.sql # Limpieza opcional de políticas heredadas
+├── verification.sql   # Consultas de verificación (solo lectura)
+└── README.md          # Cómo aplicar y probar la seguridad
 wrangler.jsonc         # Configuración de Cloudflare Workers
 ```
 
-## Modelo de datos esperado en Supabase
+## Modelo de datos y seguridad en Supabase
 
-El código actual consulta estas tablas (falta versionar el esquema y las políticas RLS en el repositorio):
+El esquema que espera la app está versionado en [`supabase/schema.sql`](./supabase/schema.sql), y el endurecimiento de RLS/Storage para el proyecto existente en [`supabase/security-hardening.sql`](./supabase/security-hardening.sql). Son archivos de referencia: **no se aplican automáticamente al desplegar** y deben revisarse antes de ejecutarlos. La guía de aplicación y el checklist de pruebas están en [`supabase/README.md`](./supabase/README.md).
 
-- `profiles`: `id` (uuid, FK a `auth.users`), `slug`, `store_name`, `whatsapp`, `currency`.
+- `profiles`: `id` (uuid, FK a `auth.users`), `slug`, `store_name`, `whatsapp`, `currency`, `created_at`.
   - `whatsapp` se guarda en E.164 (`+573001234567`); los números antiguos de 10 dígitos se interpretan como Colombia para mantener compatibilidad.
 - `products`: `id`, `user_id`, `name`, `price`, `description`, `images` (`text[]`), `image_url`, `created_at`.
+  - `images` guarda todas las fotos en orden de portada; `image_url` se mantiene sincronizado con la primera para compatibilidad.
+- Bucket público `products` en Supabase Storage, con lectura pública y escritura autenticada solo dentro de la carpeta `<uid>/`. El bucket está limitado a 5 MB y MIME JPG/PNG/WebP.
 
-Además se usa el bucket público `products` de Supabase Storage.
-
-> **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. Las políticas actuales ya fueron inspeccionadas; el endurecimiento de Storage y las pruebas cruzadas con dos usuarios siguen documentados en `bitacora.md`.
+> **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. El endurecimiento de Storage/RLS ya está aplicado y verificado en producción; quedan pendientes la limpieza de políticas heredadas y los cruces completos con dos cuentas desechables, documentados en `supabase/README.md`.
 
 ## Deploy en Cloudflare Workers
 

@@ -9,6 +9,7 @@ Catálogo digital para pequeños negocios: cada tienda tiene su propia URL públ
 - Galería de hasta 5 fotos por producto, con portada, miniaturas y navegación táctil/teclado.
 - Panel de administración de productos y perfil de tienda.
 - Moneda configurable por tienda (COP por defecto; sin conversión automática de divisas).
+- Páginas de privacidad, términos y cookies, con aceptación versionada en el registro.
 - Base preparada para internacionalización ES/EN en una fase posterior.
 
 ## Stack
@@ -79,9 +80,9 @@ No se necesita una `service_role` key en la aplicación.
 
 ```text
 app/
-├── components/        # UI del catálogo público y admin
-├── lib/               # Supabase, carrito, formato de dinero, WhatsApp
-├── routes/            # landing, login, callback Auth, admin y tienda pública (:slug)
+├── components/        # UI del catálogo, admin, layout legal e identidad del sitio
+├── lib/               # Supabase, carrito, dinero, WhatsApp, identidad y slugs
+├── routes/            # landing, login, callback Auth, admin, legales y tienda (:slug)
 ├── types/             # Tipos compartidos
 ├── app.css            # Tailwind y tokens de tema
 ├── entry.server.tsx   # Cabeceras de seguridad, CSP con nonce y render SSR
@@ -112,7 +113,17 @@ El esquema que espera la app está versionado en [`supabase/schema.sql`](./supab
   - `images` guarda todas las fotos en orden de portada; `image_url` se mantiene sincronizado con la primera para compatibilidad.
 - Bucket público `products` en Supabase Storage, con lectura pública y escritura autenticada solo dentro de la carpeta `<uid>/`. El bucket está limitado a 5 MB y MIME JPG/PNG/WebP.
 
-> **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. El endurecimiento de Storage/RLS ya está aplicado y verificado en producción; quedan pendientes la limpieza de políticas heredadas y los cruces completos con dos cuentas desechables, documentados en `supabase/README.md`.
+> **Seguridad:** `/admin` valida al usuario en el servidor mediante `@supabase/ssr` y conserva el guard del cliente. La separación real de datos depende de las políticas RLS de Supabase. El endurecimiento de Storage/RLS ya está aplicado y verificado en producción, y la limpieza de las 6 políticas heredadas también se ejecutó: quedan exactamente las 17 políticas `catalogoya_*`. Falta completar los cruces con una segunda cuenta desechable y probar el SMTP de producción, según el checklist de `supabase/README.md`.
+
+## Identidad y documentos legales
+
+- **Producto:** CatalogoYa. **Crédito público:** “Un proyecto de cattho”.
+- **Responsable:** Sebastian Giraldo (“cattho”), persona natural en Colombia.
+- **Contacto público:** `cuentawowsebas@gmail.com`.
+- **Rutas:** `/privacidad`, `/terminos` y `/cookies`. Los slugs `privacidad`, `terminos` y `cookies` están reservados para que ninguna tienda pueda ocultarlas.
+- **Registro:** exige una casilla sin marcar de aceptación. Al crear la cuenta se guardan `legal_acceptance_version` y `legal_accepted_at` en los metadatos de Supabase Auth (sin cambios de esquema).
+- **Usuarios existentes:** al entrar a `/admin` ven una ventana de aceptación una sola vez; la aceptación actualiza solo esos metadatos de Auth.
+- Los textos son una base práctica y describen el funcionamiento real (Auth, RLS, Storage, carrito en `localStorage` y WhatsApp). **No constituyen una certificación legal**: conviene que un profesional en derecho colombiano los revise antes de tratarlos como definitivos.
 
 ## Deploy en Cloudflare Workers
 

@@ -2,7 +2,10 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Brand } from "~/components/Brand";
+import { CreatorCredit, LegalLinks } from "~/components/SiteIdentity";
 import { NO_STORE_HEADERS } from "~/lib/cache";
+import { LEGAL_VERSION } from "~/lib/site";
+import { getStoreSlugError, normalizeStoreSlug } from "~/lib/store-slug";
 import { supabase } from "~/lib/supabase";
 import type { Route } from "./+types/login";
 
@@ -20,7 +23,6 @@ export function headers() {
   return { ...NO_STORE_HEADERS };
 }
 
-const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 type AuthMode = "sign-in" | "sign-up" | "recovery" | "reset";
 type Feedback = { type: "success" | "error"; message: string };
 
@@ -29,20 +31,6 @@ function getAuthMode(value: string | null): AuthMode {
   if (value === "recuperar") return "recovery";
   if (value === "nueva-clave") return "reset";
   return "sign-in";
-}
-
-function normalizeSlug(value: string) {
-  return value.trim().toLowerCase();
-}
-
-function getSlugError(slug: string) {
-  if (!slug) return "Debes elegir una URL para tu tienda.";
-  if (slug.length < 3) return "La URL debe tener al menos 3 caracteres.";
-  if (slug.length > 40) return "La URL no puede superar 40 caracteres.";
-  if (!SLUG_REGEX.test(slug)) {
-    return "La URL solo puede tener minúsculas, números y guiones (sin espacios ni guiones al inicio o al final).";
-  }
-  return null;
 }
 
 function friendlyAuthError(message: string) {
@@ -145,7 +133,8 @@ export default function Login() {
     const formData = new FormData(event.currentTarget);
     const email = ((formData.get("email") as string) || "").trim();
     const password = (formData.get("password") as string) || "";
-    const slug = normalizeSlug((formData.get("slug") as string) || "");
+    const slug = normalizeStoreSlug((formData.get("slug") as string) || "");
+    const hasAcceptedLegal = formData.get("legalAcceptance") === "accepted";
 
     try {
       if (mode === "recovery") {
@@ -176,7 +165,13 @@ export default function Login() {
       }
 
       if (mode === "sign-up") {
-        const slugError = getSlugError(slug);
+        if (!hasAcceptedLegal) {
+          throw new Error(
+            "Debes aceptar los términos y la política de privacidad para crear tu tienda.",
+          );
+        }
+
+        const slugError = getStoreSlugError(slug);
         if (slugError) throw new Error(slugError);
 
         const { data: existingProfile, error: slugCheckError } = await supabase
@@ -203,6 +198,8 @@ export default function Login() {
               slug,
               store_name: "Mi Tienda",
               currency: "COP",
+              legal_acceptance_version: LEGAL_VERSION,
+              legal_accepted_at: new Date().toISOString(),
             },
           },
         });
@@ -477,6 +474,28 @@ export default function Login() {
                 </div>
               )}
 
+              {mode === "sign-up" && (
+                <div className="auth-consent">
+                  <input
+                    id="legal-acceptance"
+                    name="legalAcceptance"
+                    type="checkbox"
+                    value="accepted"
+                    required
+                    disabled={isLoading}
+                  />
+                  <label htmlFor="legal-acceptance">
+                    He leído y acepto los{` `}
+                    <Link to="/terminos" target="_blank" rel="noopener noreferrer">
+                      Términos y condiciones
+                    </Link>{` `}
+                    y la{` `}
+                    <Link to="/privacidad" target="_blank" rel="noopener noreferrer">
+                      Política de privacidad</Link>, y autorizo el tratamiento de mis datos para operar la tienda.
+                  </label>
+                </div>
+              )}
+
               {mode === "sign-in" && (
                 <div className="auth-forgot">
                   <button type="button" onClick={() => changeMode("recovery")}>
@@ -535,7 +554,8 @@ export default function Login() {
 
       <footer className="auth-footer">
         <div className="site-container auth-footer__inner">
-          <p>Comercio directo, sin complicaciones.</p>
+          <CreatorCredit />
+          <LegalLinks />
           <p>© {new Date().getFullYear()} CatalogoYa</p>
         </div>
       </footer>

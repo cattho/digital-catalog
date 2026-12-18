@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { Brand } from "~/components/Brand";
 import { CatalogArtwork } from "~/components/CatalogArtwork";
+import { CreatorCredit, LegalLinks } from "~/components/SiteIdentity";
 import type { Route } from "./+types/landing";
 
 export function meta({}: Route.MetaArgs) {
@@ -115,6 +116,7 @@ export default function Landing() {
                   <ArrowDown aria-hidden="true" />
                 </a>
               </div>
+              <CreatorCredit className="hero__creator" />
             </div>
 
             <div className="hero__notes">
@@ -217,13 +219,14 @@ export default function Landing() {
 
       <footer className="site-footer">
         <div className="site-container site-footer__inner">
-          <Brand />
-          <nav aria-label="Navegación del pie de página">
-            <a href="#funciones">Funciones</a>
-            <a href="#como-funciona">Cómo funciona</a>
-            <Link to="/login">Ingresar</Link>
-          </nav>
-          <p>© {new Date().getFullYear()} CatalogoYa</p>
+          <div className="site-footer__identity">
+            <Brand />
+            <CreatorCredit />
+          </div>
+          <LegalLinks />
+          <p className="site-footer__copy">
+            © {new Date().getFullYear()} CatalogoYa
+          </p>
         </div>
       </footer>
     </div>

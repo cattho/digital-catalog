@@ -20,6 +20,8 @@ import {
   normalizeCurrency,
 } from "~/lib/currencies";
 import { normalizePhoneForStorage } from "~/lib/phone";
+import { LEGAL_VERSION } from "~/lib/site";
+import { getStoreSlugError } from "~/lib/store-slug";
 import PhoneInput from "~/components/PhoneInput";
 import {
   Check,
@@ -115,6 +117,9 @@ function createImageId() {
 export default function AdminRoute() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
+  const [isAcceptingLegal, setIsAcceptingLegal] = useState(false);
+  const [legalAcceptanceError, setLegalAcceptanceError] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [profile, setProfile] = useState<any>(null);
 
@@ -469,6 +474,10 @@ export default function AdminRoute() {
         return;
       }
 
+      setNeedsLegalAcceptance(
+        user.user_metadata?.legal_acceptance_version !== LEGAL_VERSION,
+      );
+
       // Fetch Profile
       const { data: profileData } = await supabase
         .from("profiles")
@@ -524,17 +533,45 @@ export default function AdminRoute() {
     navigate("/");
   };
 
-  const validateSlug = (slug: string) => {
-    const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  const handleAcceptLegal = async () => {
+    setIsAcceptingLegal(true);
+    setLegalAcceptanceError("");
 
-    if (slug.length < 3 || slug.length > 40) {
-      alert("La URL debe tener entre 3 y 40 caracteres.");
-      return false;
-    }
-    if (!slugRegex.test(slug)) {
-      alert(
-        "La URL solo puede tener minúsculas, números y guiones (sin espacios ni guiones al inicio o al final).",
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Tu sesión ya no está disponible. Vuelve a iniciar sesión.");
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        data: {
+          ...user.user_metadata,
+          legal_acceptance_version: LEGAL_VERSION,
+          legal_accepted_at: new Date().toISOString(),
+        },
+      });
+
+      if (error) throw error;
+      setNeedsLegalAcceptance(false);
+    } catch (error) {
+      setLegalAcceptanceError(
+        error instanceof Error
+          ? error.message
+          : "No pudimos guardar tu aceptación. Intenta de nuevo.",
       );
+    } finally {
+      setIsAcceptingLegal(false);
+    }
+  };
+
+  const validateSlug = (slug: string) => {
+    const error = getStoreSlugError(slug);
+    if (error) {
+      alert(error);
       return false;
     }
     return true;
@@ -890,6 +927,94 @@ export default function AdminRoute() {
         <p className="-mt-16 text-sm font-medium">Cargando tu tienda...</p>
       </div>
     );
+
+  if (needsLegalAcceptance) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950/40 p-4 sm:p-6">
+        <section
+          className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="legal-acceptance-title"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-600">
+            Actualización de CatalogoYa
+          </p>
+          <h1
+            id="legal-acceptance-title"
+            className="mt-2 text-2xl font-bold tracking-tight text-slate-900"
+          >
+            Revisa los documentos del servicio
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            Hemos añadido los términos, la política de privacidad y la información
+            sobre cookies. Para seguir administrando tu tienda, confirma que los
+            has leído y que aceptas el tratamiento de tus datos necesario para
+            operarla.
+          </p>
+
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-emerald-700">
+            <a
+              className="underline underline-offset-4 hover:text-emerald-800"
+              href="/terminos"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Términos y condiciones
+            </a>
+            <a
+              className="underline underline-offset-4 hover:text-emerald-800"
+              href="/privacidad"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Política de privacidad
+            </a>
+            <a
+              className="underline underline-offset-4 hover:text-emerald-800"
+              href="/cookies"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Cookies
+            </a>
+          </div>
+
+          <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">
+            Versión {LEGAL_VERSION}. Al pulsar “Aceptar y continuar” guardaremos
+            esta versión y la fecha de aceptación en tu cuenta de Supabase Auth.
+          </p>
+
+          {legalAcceptanceError && (
+            <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {legalAcceptanceError}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleAcceptLegal}
+            disabled={isAcceptingLegal}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+          >
+            {isAcceptingLegal && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isAcceptingLegal ? "Guardando aceptación…" : "Aceptar y continuar"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isAcceptingLegal}
+            className="mt-3 w-full py-2 text-center text-sm text-slate-500 underline underline-offset-4 hover:text-slate-700 disabled:opacity-50"
+          >
+            No acepto y quiero cerrar sesión
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   if (!profile) {
     return (

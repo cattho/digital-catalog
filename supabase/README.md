@@ -16,7 +16,7 @@ Esta carpeta versiona el esquema que la app espera y el endurecimiento de RLS/St
   - lectura pública de productos/perfiles;
   - escritura solo dentro de la carpeta `<auth.uid()>/...` del bucket `products`;
   - rechazo de MIME distintos de JPG/PNG/WebP y de archivos mayores a 5 MB.
-- Las políticas heredadas siguen presentes. No anulan a las restrictivas, pero conviene limpiarlas con `cleanup-legacy-policies.sql` para reducir superficie y evitar una política de lectura demasiado amplia como `Public Access`.
+- Las políticas heredadas ya se limpiaron con `cleanup-legacy-policies.sql` (2026-12-18). En `pg_policies` quedan exactamente las 17 políticas `catalogoya_*` y desaparecieron las 6 antiguas (`Public Access`, `Authenticated Upload`, etc.).
 - Las pruebas cruzadas entre dos cuentas desechables están parcialmente hechas: las pruebas de una sola cuenta y de `anon` pasaron; falta la segunda cuenta para completar los cruces. El checklist está más abajo.
 
 ## Cómo aplicar el endurecimiento (proyecto existente)
@@ -29,6 +29,7 @@ Esta carpeta versiona el esquema que la app espera y el endurecimiento de RLS/St
    - Las de escritura marcadas como `RESTRICTIVE` exigen `auth.uid()`.
    - El bucket `products` tiene `file_size_limit = 5242880` y `allowed_mime_types = {image/jpeg,image/png,image/webp}`.
 5. Opcional pero recomendado: ejecuta `cleanup-legacy-policies.sql` para borrar las políticas antiguas. Antes de hacerlo, confirma que las `catalogoya_*` cubren lectura pública, gestión por dueño y Storage. Las restrictivas ya bloquean escrituras ajenas, pero `Public Access` podría seguir concediendo lecturas amplias en `storage.objects` si su `USING` es `true`.
+   - En el proyecto actual este paso **ya se ejecutó**: solo permanecen las `catalogoya_*`.
 
 > `security-hardening.sql` actualiza la configuración del bucket y crea políticas. No modifica filas de `profiles`/`products` ni objetos existentes. Aun así, ejecútalo con revisión y backup.
 

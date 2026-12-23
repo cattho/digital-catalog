@@ -57,7 +57,10 @@ export default function TermsPage() {
         <p>Quien crea una cuenta se compromete a:</p>
         <ul>
           <li>Ser mayor de edad y proporcionar información veraz.</li>
-          <li>Conservar de forma segura su contraseña y acceso al correo.</li>
+          <li>
+            Conservar de forma segura su contraseña y el acceso al correo o a la
+            cuenta de Google con la que inicia sesión.
+          </li>
           <li>No compartir credenciales ni intentar acceder a cuentas ajenas.</li>
           <li>Avisar por el canal de contacto si detecta un uso no autorizado.</li>
         </ul>

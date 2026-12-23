@@ -8,7 +8,7 @@
 -- actual. Para el proyecto existente usa `security-hardening.sql`.
 --
 -- La app espera:
---   - Auth con confirmación de email.
+--   - Auth con email/contraseña sin confirmación obligatoria y Google OAuth.
 --   - Bucket público `products` en Supabase Storage.
 --   - Trigger que crea el perfil al registrarse (incluido al final).
 -- ============================================================================

@@ -43,7 +43,9 @@ export default function PrivacyPage() {
           <li>
             <strong>Cuenta:</strong> correo electrónico, contraseña procesada por
             Supabase Auth e identificadores técnicos de autenticación. La
-            aplicación no almacena una copia legible de tu contraseña.
+            aplicación no almacena una copia legible de tu contraseña. Si eliges
+            entrar con Google, se reciben tu nombre, correo e imagen de perfil
+            básicos para autenticar tu cuenta.
           </li>
           <li>
             <strong>Tienda:</strong> nombre, URL o slug, número de WhatsApp y
@@ -104,6 +106,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Supabase:</strong> autenticación, base de datos, almacenamiento
             de imágenes y envío de correos de autenticación.
+          </li>
+          <li>
+            <strong>Google:</strong> inicio de sesión con cuenta de Google cuando
+            el comercio elige esa opción.
           </li>
           <li>
             <strong>Cloudflare:</strong> alojamiento, ejecución de la aplicación,

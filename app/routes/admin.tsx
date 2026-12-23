@@ -20,6 +20,16 @@ import {
   normalizeCurrency,
 } from "~/lib/currencies";
 import { normalizePhoneForStorage } from "~/lib/phone";
+import {
+  clearGoogleSignupIntent,
+  readGoogleSignupIntent,
+  type GoogleSignupIntent,
+} from "~/lib/oauth-intent";
+import {
+  generateQrImage,
+  QR_IMAGE_HEIGHT,
+  QR_IMAGE_WIDTH,
+} from "~/lib/qr-image";
 import { LEGAL_VERSION } from "~/lib/site";
 import { getStoreSlugError } from "~/lib/store-slug";
 import PhoneInput from "~/components/PhoneInput";
@@ -38,6 +48,7 @@ import {
   Package,
   Pencil,
   Plus,
+  QrCode,
   Settings,
   Share2,
   Smartphone,
@@ -122,6 +133,8 @@ export default function AdminRoute() {
   const [legalAcceptanceError, setLegalAcceptanceError] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [profile, setProfile] = useState<any>(null);
+  const [pendingGoogleIntent, setPendingGoogleIntent] =
+    useState<GoogleSignupIntent | null>(null);
 
   const [draft, setDraft] = useState<Product>(emptyProduct());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -161,6 +174,21 @@ export default function AdminRoute() {
   const [canShareStateFiles, setCanShareStateFiles] = useState(false);
   const statePreviewUrlRef = useRef<string | null>(null);
 
+  const [qrPreview, setQrPreview] = useState<{
+    url: string;
+    blob: Blob;
+  } | null>(null);
+  const [isGeneratingQr, setIsGeneratingQr] = useState(false);
+  const [qrError, setQrError] = useState("");
+  const [qrFeedback, setQrFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [isSharingQr, setIsSharingQr] = useState(false);
+  const [qrRefreshKey, setQrRefreshKey] = useState(0);
+  const qrPreviewUrlRef = useRef<string | null>(null);
+  const googleIntentHandledRef = useRef(false);
+
   useEffect(() => {
     setStoreOrigin(window.location.origin);
   }, []);
@@ -188,8 +216,60 @@ export default function AdminRoute() {
         URL.revokeObjectURL(statePreviewUrlRef.current);
         statePreviewUrlRef.current = null;
       }
+      if (qrPreviewUrlRef.current) {
+        URL.revokeObjectURL(qrPreviewUrlRef.current);
+        qrPreviewUrlRef.current = null;
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (activeSection !== "share" || !storeOrigin || !profile?.slug) return;
+
+    let cancelled = false;
+    const storeUrl = `${storeOrigin}/${profile.slug}`;
+
+    if (qrPreviewUrlRef.current) {
+      URL.revokeObjectURL(qrPreviewUrlRef.current);
+      qrPreviewUrlRef.current = null;
+    }
+    setQrPreview(null);
+    setQrError("");
+    setQrFeedback(null);
+    setIsGeneratingQr(true);
+
+    generateQrImage({
+      storeName: profile.store_name || "Mi tienda",
+      storeUrl,
+    })
+      .then((blob) => {
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        qrPreviewUrlRef.current = url;
+        setQrPreview({ url, blob });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setQrError(
+          error instanceof Error
+            ? error.message
+            : "No se pudo generar el código QR.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsGeneratingQr(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeSection,
+    storeOrigin,
+    profile?.slug,
+    profile?.store_name,
+    qrRefreshKey,
+  ]);
 
   useEffect(() => {
     if (typeof navigator === "undefined" || typeof File === "undefined") {
@@ -474,16 +554,81 @@ export default function AdminRoute() {
         return;
       }
 
-      setNeedsLegalAcceptance(
-        user.user_metadata?.legal_acceptance_version !== LEGAL_VERSION,
-      );
+      let currentUser = user;
+      let legalVersion = currentUser.user_metadata?.legal_acceptance_version as
+        | string
+        | undefined;
+
+      // Si viene de "Crear tienda" con Google, recupera el slug y la
+      // aceptación legal elegidos antes de salir hacia Google.
+      const pendingIntent = googleIntentHandledRef.current
+        ? null
+        : readGoogleSignupIntent();
+
+      if (pendingIntent) {
+        googleIntentHandledRef.current = true;
+
+        if (
+          legalVersion !== LEGAL_VERSION &&
+          pendingIntent.legalVersion === LEGAL_VERSION
+        ) {
+          const { data: updatedUser, error: legalError } =
+            await supabase.auth.updateUser({
+              data: {
+                ...currentUser.user_metadata,
+                legal_acceptance_version: LEGAL_VERSION,
+                legal_accepted_at: pendingIntent.acceptedAt,
+              },
+            });
+
+          if (!legalError && updatedUser.user) {
+            currentUser = updatedUser.user;
+            legalVersion = LEGAL_VERSION;
+          }
+        }
+      }
+
+      setNeedsLegalAcceptance(legalVersion !== LEGAL_VERSION);
 
       // Fetch Profile
-      const { data: profileData } = await supabase
+      let { data: profileData } = await supabase
         .from("profiles")
         .select("*")
-        .eq("id", user.id)
+        .eq("id", currentUser.id)
         .single();
+
+      if (pendingIntent && profileData) {
+        const fallbackSlug = `tienda-${currentUser.id.slice(0, 8)}`;
+        const isAutoCreatedProfile =
+          profileData.slug === fallbackSlug &&
+          (profileData.store_name === "Mi Tienda" || !profileData.store_name);
+
+        if (isAutoCreatedProfile && !getStoreSlugError(pendingIntent.slug)) {
+          const { data: updatedProfile, error: updateError } = await supabase
+            .from("profiles")
+            .update({
+              slug: pendingIntent.slug,
+              store_name: pendingIntent.storeName,
+              currency: normalizeCurrency(pendingIntent.currency),
+            })
+            .eq("id", currentUser.id)
+            .select("*")
+            .single();
+
+          if (!updateError && updatedProfile) {
+            profileData = updatedProfile;
+          }
+        }
+      }
+
+      if (pendingIntent) {
+        if (profileData) {
+          clearGoogleSignupIntent();
+        } else {
+          setPendingGoogleIntent(pendingIntent);
+        }
+      }
+
       setProfile(profileData);
 
       // Filtro explícito por dueño además de RLS (defensa en profundidad).
@@ -680,6 +825,7 @@ export default function AdminRoute() {
         : error.message;
       alert("Error: " + message);
     } else {
+      clearGoogleSignupIntent();
       window.location.reload();
     }
   };
@@ -920,6 +1066,96 @@ export default function AdminRoute() {
     }
   };
 
+  const triggerQrDownload = () => {
+    if (!qrPreview) return;
+    const link = document.createElement("a");
+    link.href = qrPreview.url;
+    link.download = `qr-${profile?.slug || "tienda"}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const handleDownloadQr = () => {
+    if (!qrPreview) return;
+    triggerQrDownload();
+    setQrFeedback({
+      type: "success",
+      message: "Código QR descargado en PNG (1080 × 1350 px).",
+    });
+  };
+
+  const handleShareQr = async () => {
+    if (!qrPreview || isSharingQr) return;
+
+    const storeName = profile?.store_name || "mi tienda";
+    const storeUrl = `${window.location.origin}/${profile?.slug || ""}`;
+    const message = `Escanea el código QR o abre este enlace para ver el catálogo de ${storeName}: ${storeUrl}`;
+    const file = new File(
+      [qrPreview.blob],
+      `qr-${profile?.slug || "tienda"}.png`,
+      { type: "image/png" },
+    );
+    const shareData: ShareData = {
+      title: `Catálogo de ${storeName}`,
+      text: message,
+      files: [file],
+    };
+
+    let canShareFile = false;
+    try {
+      canShareFile =
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare(shareData);
+    } catch {
+      canShareFile = false;
+    }
+
+    setIsSharingQr(true);
+    setQrFeedback(null);
+
+    try {
+      if (canShareFile) {
+        await navigator.share(shareData);
+        setQrFeedback({
+          type: "success",
+          message: "Código QR enviado al menú de compartir.",
+        });
+        return;
+      }
+
+      triggerQrDownload();
+      let textCopied = false;
+      try {
+        await navigator.clipboard.writeText(message);
+        textCopied = true;
+      } catch {
+        textCopied = false;
+      }
+
+      setQrFeedback({
+        type: "success",
+        message: textCopied
+          ? "Descargamos el código QR y copiamos el texto con tu enlace para que lo compartas."
+          : "Descargamos el código QR. Adjúntalo en WhatsApp o imprímelo para tus clientes.",
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+
+      triggerQrDownload();
+      setQrFeedback({
+        type: "success",
+        message:
+          "No se pudo abrir el menú de compartir. Descargamos el código QR para que lo compartas manualmente.",
+      });
+    } finally {
+      setIsSharingQr(false);
+    }
+  };
+
   if (loading)
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 text-slate-500">
@@ -1039,6 +1275,7 @@ export default function AdminRoute() {
               <input
                 name="storeName"
                 required
+                defaultValue={pendingGoogleIntent?.storeName ?? ""}
                 className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
                 placeholder="Ej. Moda Express"
               />
@@ -1062,7 +1299,11 @@ export default function AdminRoute() {
               </label>
               <select
                 name="currency"
-                defaultValue={DEFAULT_CURRENCY}
+                defaultValue={
+                  pendingGoogleIntent?.currency
+                    ? normalizeCurrency(pendingGoogleIntent.currency)
+                    : DEFAULT_CURRENCY
+                }
                 className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
               >
                 {SUPPORTED_CURRENCIES.map((currency) => (
@@ -1091,6 +1332,7 @@ export default function AdminRoute() {
                   onInput={(e) => {
                     e.currentTarget.value = e.currentTarget.value.toLowerCase();
                   }}
+                  defaultValue={pendingGoogleIntent?.slug ?? ""}
                   className="w-full bg-transparent p-2.5 text-sm text-slate-900 outline-none"
                   placeholder="moda-express"
                 />
@@ -1639,6 +1881,127 @@ export default function AdminRoute() {
                         <ExternalLink className="h-4 w-4" />
                         Ver mi tienda
                       </a>
+                    </div>
+                  </section>
+
+                  <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-5 sm:p-6">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <QrCode className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-base font-bold text-slate-900">
+                              Código QR de tu tienda
+                            </h3>
+                            <p className="mt-1 max-w-xl text-sm text-slate-500">
+                              Tus clientes pueden escanearlo con la cámara del
+                              celular para abrir tu catálogo al instante.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                          <QrCode className="h-3.5 w-3.5" />
+                          PNG · {QR_IMAGE_WIDTH} × {QR_IMAGE_HEIGHT} px
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+                      <div>
+                        <div className="mx-auto flex aspect-[4/5] w-full max-w-[240px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+                          {isGeneratingQr || (!qrPreview && !qrError) ? (
+                            <div className="flex flex-col items-center gap-2 text-slate-400">
+                              <Loader2 className="h-6 w-6 animate-spin" />
+                              <span className="text-xs font-medium">
+                                Generando QR…
+                              </span>
+                            </div>
+                          ) : qrPreview ? (
+                            <img
+                              src={qrPreview.url}
+                              alt={`Código QR para abrir el catálogo de ${
+                                profile.store_name || "tu tienda"
+                              }`}
+                              width={QR_IMAGE_WIDTH}
+                              height={QR_IMAGE_HEIGHT}
+                              className="block h-full w-full rounded-xl object-contain"
+                            />
+                          ) : (
+                            <p className="px-3 text-center text-xs text-slate-400">
+                              {qrError || "No se pudo generar el código QR."}
+                            </p>
+                          )}
+                        </div>
+                        {qrError && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQrRefreshKey((key) => key + 1)
+                            }
+                            className="mx-auto mt-2 block text-xs font-semibold text-emerald-700 underline underline-offset-2"
+                          >
+                            Reintentar
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex min-w-0 flex-col">
+                        <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5">
+                          <p className="text-sm font-bold text-slate-900">
+                            Un puente directo a tu catálogo
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                            Descárgalo para imprimirlo en tu local, mostrarlo en
+                            tu escritorio o enviarlo por WhatsApp. La imagen ya
+                            incluye el nombre de tu tienda y el enlace.
+                          </p>
+                        </div>
+
+                        <div className="mt-4 space-y-2">
+                          <button
+                            type="button"
+                            onClick={handleShareQr}
+                            disabled={!qrPreview || isSharingQr}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {isSharingQr ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Share2 className="h-4 w-4" />
+                            )}
+                            {isSharingQr
+                              ? "Preparando..."
+                              : "Compartir código QR"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDownloadQr}
+                            disabled={!qrPreview}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Download className="h-4 w-4" />
+                            Descargar QR
+                          </button>
+                        </div>
+
+                        {qrFeedback && (
+                          <div
+                            role="status"
+                            aria-live="polite"
+                            className="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800"
+                          >
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                            <p>{qrFeedback.message}</p>
+                          </div>
+                        )}
+
+                        <p className="mt-3 text-xs text-slate-500">
+                          En computador se descarga la imagen; en celular puedes
+                          enviarla directo al menú de compartir.
+                        </p>
+                      </div>
                     </div>
                   </section>
 

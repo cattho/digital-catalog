@@ -1,9 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowLeft, ArrowRight, LoaderCircle } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Brand } from "~/components/Brand";
 import { CreatorCredit, LegalLinks } from "~/components/SiteIdentity";
 import { NO_STORE_HEADERS } from "~/lib/cache";
+import {
+  clearGoogleSignupIntent,
+  saveGoogleSignupIntent,
+} from "~/lib/oauth-intent";
 import { LEGAL_VERSION } from "~/lib/site";
 import { getStoreSlugError, normalizeStoreSlug } from "~/lib/store-slug";
 import { supabase } from "~/lib/supabase";
@@ -43,7 +47,13 @@ function friendlyAuthError(message: string) {
     return "Correo o contraseña incorrectos.";
   }
   if (normalized.includes("email not confirmed")) {
-    return "Confirma tu correo antes de iniciar sesión.";
+    return "Tu correo aún no está confirmado. Si acabas de crear la cuenta, revisa tu bandeja de entrada.";
+  }
+  if (
+    normalized.includes("provider is not enabled") ||
+    normalized.includes("unsupported provider")
+  ) {
+    return "El acceso con Google aún no está disponible. Usa tu correo y contraseña.";
   }
   if (
     normalized.includes("profiles_slug_key") ||
@@ -94,24 +104,48 @@ const authCopy: Record<AuthMode, { eyebrow: string; title: string; intro: string
   },
 };
 
+function GoogleIcon() {
+  return (
+    <svg
+      className="auth-google__icon"
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        fill="#FFC107"
+        d="M43.611 20.083H42V20H24v8h11.303C33.654 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"
+      />
+      <path
+        fill="#FF3D00"
+        d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"
+      />
+      <path
+        fill="#4CAF50"
+        d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"
+      />
+      <path
+        fill="#1976D2"
+        d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"
+      />
+    </svg>
+  );
+}
+
 export default function Login() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const mode = getAuthMode(params.get("modo"));
   const copy = authCopy[mode];
 
-  const success = params.get("success");
   const authError = params.get("error");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const [isResending, setIsResending] = useState(false);
-  const [resendFeedback, setResendFeedback] = useState<Feedback | null>(null);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const busy = isLoading || isGoogleLoading;
 
   const resetFeedback = () => {
     setFeedback(null);
-    setPendingEmail(null);
-    setResendFeedback(null);
   };
 
   const changeMode = (nextMode: AuthMode) => {
@@ -128,6 +162,7 @@ export default function Login() {
   const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     resetFeedback();
+    clearGoogleSignupIntent();
     setIsLoading(true);
 
     const formData = new FormData(event.currentTarget);
@@ -189,7 +224,7 @@ export default function Login() {
           throw new Error("Esa URL ya está en uso. Elige otra.");
         }
 
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -206,12 +241,18 @@ export default function Login() {
 
         if (error) throw error;
 
-        setPendingEmail(email);
+        // Con la confirmación de correo desactivada en Supabase, signUp ya
+        // devuelve una sesión activa y el usuario entra directo a su panel.
+        if (data.session) {
+          navigate("/admin", { replace: true });
+          return;
+        }
+
         setFeedback({
           type: "success",
-          message: `Cuenta creada. Enviamos un correo de confirmación a ${email}. Si no lo ves en unos minutos, revisa la carpeta de spam.`,
+          message:
+            "Cuenta creada. Revisa tu correo para activarla e inicia sesión.",
         });
-        navigate("/login", { replace: true });
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -235,39 +276,100 @@ export default function Login() {
     }
   };
 
-  const handleResendConfirmation = async () => {
-    if (!pendingEmail || isResending) return;
+  const handleGoogleAuth = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    resetFeedback();
+    clearGoogleSignupIntent();
 
-    setIsResending(true);
-    setResendFeedback(null);
+    if (mode === "sign-up") {
+      const form = event.currentTarget.form;
+      const formData = form ? new FormData(form) : null;
+      const hasAcceptedLegal = formData?.get("legalAcceptance") === "accepted";
+      const slug = normalizeStoreSlug((formData?.get("slug") as string) || "");
+
+      if (!hasAcceptedLegal) {
+        setFeedback({
+          type: "error",
+          message:
+            "Debes aceptar los términos y la política de privacidad para crear tu tienda.",
+        });
+        return;
+      }
+
+      const slugError = getStoreSlugError(slug);
+      if (slugError) {
+        setFeedback({ type: "error", message: slugError });
+        return;
+      }
+
+      setIsGoogleLoading(true);
+
+      try {
+        const { data: existingProfile, error: slugCheckError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("slug", slug)
+          .maybeSingle();
+
+        if (slugCheckError) {
+          throw new Error(
+            "No pudimos verificar la disponibilidad de la URL. Intenta de nuevo.",
+          );
+        }
+        if (existingProfile) {
+          throw new Error("Esa URL ya está en uso. Elige otra.");
+        }
+
+        saveGoogleSignupIntent({
+          slug,
+          storeName: "Mi Tienda",
+          currency: "COP",
+          legalVersion: LEGAL_VERSION,
+          acceptedAt: new Date().toISOString(),
+        });
+
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: `${window.location.origin}/auth/callback`,
+          },
+        });
+        if (error) throw error;
+      } catch (error) {
+        clearGoogleSignupIntent();
+        setIsGoogleLoading(false);
+        setFeedback({
+          type: "error",
+          message: friendlyAuthError(
+            error instanceof Error
+              ? error.message
+              : "No se pudo iniciar sesión con Google. Inténtalo de nuevo.",
+          ),
+        });
+      }
+      return;
+    }
+
+    setIsGoogleLoading(true);
 
     try {
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: pendingEmail,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback`,
         },
       });
-
       if (error) throw error;
-
-      setResendFeedback({
-        type: "success",
-        message:
-          "Correo reenviado. Revisa tu bandeja de entrada y la carpeta de spam.",
-      });
     } catch (error) {
-      setResendFeedback({
+      setIsGoogleLoading(false);
+      setFeedback({
         type: "error",
         message: friendlyAuthError(
           error instanceof Error
             ? error.message
-            : "No se pudo reenviar el correo.",
+            : "No se pudo iniciar sesión con Google. Inténtalo de nuevo.",
         ),
       });
-    } finally {
-      setIsResending(false);
     }
   };
 
@@ -339,15 +441,15 @@ export default function Login() {
             <h1 id="auth-title">{copy.title}</h1>
             <p className="auth-form__intro">{copy.intro}</p>
 
-            {success && (
-              <div className="auth-feedback auth-feedback--success" role="status">
-                Registro exitoso. Ya puedes iniciar sesión.
+            {authError === "google" && (
+              <div className="auth-feedback auth-feedback--error" role="alert">
+                No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.
               </div>
             )}
 
-            {authError === "email-confirmation" && (
+            {authError === "reset-link" && (
               <div className="auth-feedback auth-feedback--error" role="alert">
-                El enlace no es válido o expiró. Solicita uno nuevo e inténtalo de nuevo.
+                El enlace de recuperación no es válido o expiró. Solicita uno nuevo.
               </div>
             )}
 
@@ -358,31 +460,33 @@ export default function Login() {
                 role={feedback.type === "success" ? "status" : "alert"}
               >
                 <p>{feedback.message}</p>
-                {pendingEmail && (
-                  <div className="auth-feedback__resend">
-                    <button
-                      type="button"
-                      onClick={handleResendConfirmation}
-                      disabled={isResending}
-                    >
-                      {isResending
-                        ? "Enviando…"
-                        : "Reenviar correo de confirmación"}
-                    </button>
-                    {resendFeedback && (
-                      <p
-                        role={resendFeedback.type === "success" ? "status" : "alert"}
-                        className={`auth-feedback__inline auth-feedback__inline--${resendFeedback.type}`}
-                      >
-                        {resendFeedback.message}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
             )}
 
             <form className="auth-fields" onSubmit={handleAuth}>
+              {(mode === "sign-in" || mode === "sign-up") && (
+                <div className="auth-google-block">
+                  <button
+                    type="button"
+                    className="auth-google"
+                    onClick={handleGoogleAuth}
+                    disabled={busy}
+                  >
+                    {isGoogleLoading ? (
+                      <LoaderCircle className="auth-spinner" aria-hidden="true" />
+                    ) : (
+                      <GoogleIcon />
+                    )}
+                    {isGoogleLoading
+                      ? "Conectando con Google…"
+                      : "Continuar con Google"}
+                  </button>
+                  <div className="auth-divider" role="separator">
+                    <span>o con tu correo</span>
+                  </div>
+                </div>
+              )}
+
               {mode !== "reset" && (
                 <div className="field">
                   <label htmlFor="email">Correo electrónico</label>
@@ -392,7 +496,7 @@ export default function Login() {
                     name="email"
                     type="email"
                     required
-                    disabled={isLoading}
+                    disabled={busy}
                     autoComplete="email"
                     placeholder="nombre@correo.com"
                   />
@@ -411,7 +515,7 @@ export default function Login() {
                     type="password"
                     required
                     minLength={6}
-                    disabled={isLoading}
+                    disabled={busy}
                     autoComplete={
                       mode === "sign-in" ? "current-password" : "new-password"
                     }
@@ -436,7 +540,7 @@ export default function Login() {
                     type="password"
                     required
                     minLength={6}
-                    disabled={isLoading}
+                    disabled={busy}
                     autoComplete="new-password"
                     placeholder="Escribe la contraseña otra vez"
                   />
@@ -457,7 +561,7 @@ export default function Login() {
                       maxLength={40}
                       pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
                       title="Solo minúsculas, números y guiones. No puede iniciar ni terminar con guion."
-                      disabled={isLoading}
+                      disabled={busy}
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
@@ -482,7 +586,7 @@ export default function Login() {
                     type="checkbox"
                     value="accepted"
                     required
-                    disabled={isLoading}
+                    disabled={busy}
                   />
                   <label htmlFor="legal-acceptance">
                     He leído y acepto los{` `}
@@ -504,7 +608,7 @@ export default function Login() {
                 </div>
               )}
 
-              <button className="site-button auth-submit" type="submit" disabled={isLoading}>
+              <button className="site-button auth-submit" type="submit" disabled={busy}>
                 {isLoading ? (
                   <>
                     <LoaderCircle className="auth-spinner" aria-hidden="true" />

@@ -36,7 +36,7 @@ Esta carpeta versiona el esquema que la app espera y el endurecimiento de RLS/St
 ## Cómo crear un proyecto nuevo
 
 1. Crea el proyecto en Supabase y ejecuta `schema.sql` en el SQL Editor.
-2. Configura Auth siguiendo [`docs/supabase-auth.md`](../docs/supabase-auth.md): Site URL, Redirect URLs y plantilla de confirmación.
+2. Configura Auth siguiendo [`docs/supabase-auth.md`](../docs/supabase-auth.md): desactivar “Confirm email”, proveedor Google, Site URL y Redirect URLs.
 3. Copia `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` al `.env` local y a las variables de build de Cloudflare.
 4. Revisa con `verification.sql` que el bucket y las políticas quedaron creados.
 

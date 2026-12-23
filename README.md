@@ -48,20 +48,21 @@ Las variables `VITE_*` se incrustan en el bundle durante el build, por lo que ta
 
 ### Configuración de Supabase Auth
 
-El registro usa confirmación por email y el callback acepta `code` (PKCE) o `token_hash`. En **Authentication → URL Configuration**:
+El acceso funciona con **correo y contraseña sin verificación obligatoria** y con **Google OAuth**. El callback `/auth/callback` acepta `code` (PKCE) o `token_hash` y se usa para Google y para la recuperación de contraseña.
 
-- **Site URL:** `https://tu-dominio.com` (o tu dominio público de producción).
-- **Additional Redirect URLs:**
-  - `https://tu-dominio.com/auth/callback`
-  - `https://tu-dominio.com/auth/callback?next=reset` (recuperación de contraseña)
-  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
-  - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback?next=reset`
-  - `http://localhost:5173/auth/callback`
-  - `http://localhost:5173/auth/callback?next=reset` (desarrollo con `pnpm dev`)
+1. **Authentication → Providers → Email:** desactiva **Confirm email** para que el registro entre directo a `/admin`.
+2. **Authentication → Providers → Google:** activa el proveedor con Client ID y Client Secret de Google Cloud Console. La URI de redirección en Google es `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
+3. **Authentication → URL Configuration:**
+   - **Site URL:** `https://tu-dominio.com` (o tu dominio público de producción).
+   - **Additional Redirect URLs:**
+     - `https://tu-dominio.com/auth/callback`
+     - `https://tu-dominio.com/auth/callback?next=reset` (recuperación de contraseña)
+     - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback` (si usas la URL `workers.dev`)
+     - `https://digital-catalog.<tu-subdominio>.workers.dev/auth/callback?next=reset`
+     - `http://localhost:5173/auth/callback`
+     - `http://localhost:5173/auth/callback?next=reset` (desarrollo con `pnpm dev`)
 
-`emailRedirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL; por eso los enlaces podían terminar en un dominio antiguo.
-
-Personaliza la plantilla **Confirm signup** para que el correo diga CatalogoYa y use el flujo `token_hash`. La guía paso a paso, el HTML listo para pegar y las recomendaciones de SMTP están en [`docs/supabase-auth.md`](./docs/supabase-auth.md).
+`redirectTo` se construye con `window.location.origin`, así que cada entorno usa su propio dominio siempre que esté permitido en la lista. Si falta, Supabase cae al Site URL. La guía paso a paso de Google, confirmación desactivada, recuperación de contraseña y SMTP está en [`docs/supabase-auth.md`](./docs/supabase-auth.md).
 
 No se necesita una `service_role` key en la aplicación.
 
